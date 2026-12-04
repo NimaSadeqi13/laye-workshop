@@ -76,3 +76,34 @@ W.adjustSpool(saved,'kg',200,'2026-12-04','اصلاح توزین');A.equal(W.rem
 const invalid=structuredClone(stock);invalid.spools[0].adjustments[0].delta=999;
 A.throws(()=>W.restore(JSON.stringify(invalid)));
 console.log('PASS: 180 g spool count, unchanged cost basis, audit history, restored output and later print consumption');
+
+{
+ const d=W.fresh();
+ d.spools.push({id:'s',name:'PLA',color:'سفید',material:'PLA',weight:1000,price:2000});
+ const product={id:'p',modelSource:'sample',name:'گلدان',description:'تست',spool:'s',level:'simple',grams:5,hours:.1,extra:0,...W.defaultMarkup,opening:5,channels:[0]};
+ d.products.push(product);
+ W.print(d,{id:'pr',date:'2026-12-04',product:'p',spool:'s',result:'good',qty:1,grams:5,hours:.1,extra:0,file:'vase.stl',note:''});
+ const sale={id:'o',customer:'test',date:'2026-12-04',product:'p',qty:1,type:'retail',unit:5000,extra:0,status:'confirmed',note:''};
+ W.order(d,{...sale});
+ const stock=W.onhand(d,product);
+ const inventory=W.stats(d).inventory;
+ W.archiveProduct(d,'p',true);
+ A.equal(W.activeProducts(d).length,0);
+ A.equal(W.snapshot(d,0).items.length,0);
+ A.equal(W.onhand(d,product),stock);
+ A.equal(W.stats(d).inventory,inventory);
+ A.equal(W.restore(JSON.stringify(d)).prints[0].product,'p');
+ A.throws(()=>W.order(d,{...sale,id:'another'}),/فعال/);
+ A.throws(()=>W.print(d,{...d.prints[0],id:'another'}),/فعال/);
+ W.order(d,{...sale,status:'done'});
+ A.equal(d.orders[0].status,'done');
+ W.archiveProduct(d,'p',false);
+ A.equal(W.snapshot(d,0).items.length,1);
+ product.photo='data:image/jpeg;base64,/9j/AAAA';
+ A.equal(W.restore(JSON.stringify(d)).products[0].photo,product.photo);
+ for(const invalid of ['https://example.com/image.jpg','data:image/svg+xml;base64,AAAA','data:image/jpeg;base64,/9j/'+ 'A'.repeat(32000)]){
+  product.photo=invalid;
+  A.throws(()=>W.restore(JSON.stringify(d)),/ناسازگار/);
+ }
+ console.log('PASS: archive/restore, retained print/orders/stock, filtered storefront, photo backup guards');
+}

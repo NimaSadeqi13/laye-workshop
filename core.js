@@ -14,6 +14,14 @@ const num=x=>Number(x)||0, rnd=x=>Math.round(x*1000)/1000;
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const fresh=()=>({version:1,spools:[],products:[],prints:[],orders:[],service:[],rate:5000,min:150,shops:shops.map(()=>({price:'retail',stock:true}))});
 const find=(a,id)=>a.find(x=>x.id===id);
+const activeProducts=d=>d.products.filter(p=>!p.archived);
+const shopProducts=(d,i)=>activeProducts(d).filter(p=>p.channels.includes(i));
+const validProductPhoto=v=>v===undefined||v===''||(typeof v==='string'&&v.length<=32000&&v.startsWith('data:image/jpeg;base64,/9j/')&&(v.length-23)%4===0&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v));
+function archiveProduct(d,id,archived){
+ const product=find(d.products,id);if(!product)fail('محصول پیدا نشد.');
+ product.archived=!!archived;
+ return product;
+}
 const sum=(a,f)=>a.reduce((n,x)=>n+f(x),0);
 const gram=s=>s?s.price/s.weight:0;
 const remaining=(d,s)=>rnd(s.weight-sum(d.prints.filter(p=>p.spool===s.id),p=>p.grams)+sum(s.adjustments||[],x=>x.delta));
@@ -39,14 +47,14 @@ function print(d,p){
 const s=find(d.spools,p.spool);if(!s)fail('قرقره را انتخاب کن.');
 if(p.grams<=0||p.grams>remaining(d,s))fail('وزن مصرفی باید مثبت و در حد موجودی قرقره باشد.');
 if(p.result==='good'&&(!find(d.products,p.product)||!Number.isInteger(p.qty)||p.qty<1))fail('محصول و تعداد قطعه سالم را مشخص کن.');
-if(p.product&&!find(d.products,p.product))fail('محصول پیدا نشد.');
+if(p.product&&!find(activeProducts(d),p.product))fail('محصول فعال پیدا نشد. برای ثبت تولید، محصول بایگانی‌شده را برگردان.');
 p.qty=p.result==='good'?p.qty:0;
 p.charge=cost(p.grams,p.hours,p.extra,gram(s),d.rate);
 d.prints.push(p);
 }
 function order(d,o){
 const p=find(d.products,o.product), old=find(d.orders,o.id);
-if(!p)fail('محصول را انتخاب کن.');
+if(!p||(p.archived&&old?.product!==p.id))fail('محصول فعال را انتخاب کن.');
 if(old?.status==='done')fail('سفارش تکمیل‌شده برای حفظ سابقه قابل ویرایش نیست.');
 if(!Number.isInteger(o.qty)||o.qty<1||o.unit<0||o.extra<0)fail('مقادیر سفارش معتبر نیست.');
 let capacity=avail(d,p)+(old?.product===p.id&&['confirmed','printing','ready'].includes(old.status)?old.qty:0);
@@ -60,7 +68,7 @@ const low=d.spools.filter(s=>remaining(d,s)<= (s.min??d.min));
 return {grams:sum(d.spools,s=>remaining(d,s)),inventory:sum(d.products,p=>onhand(d,p)*quote(d,p).cost),good,bad,rate:good+bad?good/(good+bad)*100:null,waste:sum(d.prints.filter(x=>x.result==='bad'),x=>x.grams),wasteCost:sum(d.prints.filter(x=>x.result==='bad'),x=>x.charge),profit:sum(d.orders.filter(o=>o.status==='done'),profit),low};
 }
 function snapshot(d,i){const sh=d.shops[i];if(!sh)fail('ویترین نامعتبر است.');
-return {v:1,title:shops[i],items:d.products.filter(p=>p.channels.includes(i)).map(p=>({name:p.name,description:p.description,...(sh.price==='hidden'?{}:{price:quote(d,p)[sh.price]}),...(sh.stock?{available:avail(d,p)>0}:{})}))};}
+return {v:1,title:shops[i],items:shopProducts(d,i).map(p=>({name:p.name,description:p.description,...(sh.price==='hidden'?{}:{price:quote(d,p)[sh.price]}),...(sh.stock?{available:avail(d,p)>0}:{})}))};}
 function decode(raw){const p=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(raw.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));if(p.v!==1||!shops.includes(p.title)||!Array.isArray(p.items)||p.items.length>1500||p.items.some(x=>!x||typeof x.name!=='string'||typeof x.description!=='string'||('price'in x&&(!Number.isFinite(x.price)||x.price<0))||('available'in x&&typeof x.available!=='boolean')))fail('لینک ویترین معتبر نیست.');return p;}
 function encode(p){return btoa(Array.from(new TextEncoder().encode(JSON.stringify(p)),x=>String.fromCharCode(x)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function restore(raw){
@@ -70,11 +78,11 @@ const strs=(x,keys)=>keys.every(k=>typeof x[k]==='string');
 const validAdjustments=a=>a===undefined||(Array.isArray(a)&&a.every(x=>x&&strs(x,['id','date','note'])&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&x.note.length<=200&&nums(x,['before','after'])&&Number.isFinite(x.delta)&&x.delta!==0&&rnd(x.after-x.before)===x.delta)&&new Set(a.map(x=>x.id)).size===a.length);
 if(!d||d.version!==1||!arr.every(k=>Array.isArray(d[k])&&d[k].every(x=>x&&typeof x.id==='string')&&new Set(d[k].map(x=>x.id)).size===d[k].length)||!nums(d,['rate','min'])||(d.priceRound!==undefined&&!priceSteps.includes(d.priceRound))||!Array.isArray(d.shops)||d.shops.length!==4||d.shops.some(s=>!s||!['retail','wholesale','hidden'].includes(s.price)||typeof s.stock!=='boolean'))fail('بکاپ معتبر نیست.');
 if(d.spools.some(x=>!strs(x,['name','color','material'])||!nums(x,['weight','price'])||x.weight<=0||(x.min!=null&&!nums(x,['min']))||!validAdjustments(x.adjustments)||remaining(d,x)<0||remaining(d,x)>rnd(x.weight))
-||d.products.some(x=>!strs(x,['name','description'])||!find(d.spools,x.spool)||!Object.hasOwn(levels,x.level)||!Array.isArray(x.channels)||x.channels.some(i=>!Number.isInteger(i)||i<0||i>3)||!nums(x,['grams','hours','extra','retail','wholesale','opening'])||!Number.isInteger(x.opening)||onhand(d,x)<0)
+||d.products.some(x=>(x.archived!==undefined&&typeof x.archived!=='boolean')||!validProductPhoto(x.photo)||!strs(x,['name','description'])||!find(d.spools,x.spool)||!Object.hasOwn(levels,x.level)||!Array.isArray(x.channels)||x.channels.some(i=>!Number.isInteger(i)||i<0||i>3)||!nums(x,['grams','hours','extra','retail','wholesale','opening'])||!Number.isInteger(x.opening)||onhand(d,x)<0)
 ||d.prints.some(x=>!strs(x,['date','file','note'])||!find(d.spools,x.spool)||!nums(x,['grams','hours','extra','qty','charge'])||x.grams<=0||!['good','bad'].includes(x.result)||(x.result==='good'&&(!find(d.products,x.product)||!Number.isInteger(x.qty)||x.qty<1))||(x.product&&!find(d.products,x.product)))
 ||d.orders.some(x=>!strs(x,['customer','date'])||!find(d.products,x.product)||!nums(x,['qty','unit','cost','extra'])||!Number.isInteger(x.qty)||x.qty<1||!['retail','wholesale'].includes(x.type)||!['new','confirmed','printing','ready','done','cancel'].includes(x.status))
 ||d.service.some(x=>!strs(x,['printer','date','kind','note','next'])||!nums(x,['cost'])))fail('داده‌های داخل بکاپ ناقص یا ناسازگارند.');
 return d;}
-const api={shops,levels,defaultMarkup,productMarkup,priceStep,priceSteps,num,uid,fresh,find,sum,gram,remaining,adjustSpool,cost,quote,onhand,reserved,avail,profit,print,order,stats,snapshot,encode,decode,restore};
+const api={activeProducts,shopProducts,validProductPhoto,archiveProduct,shops,levels,defaultMarkup,productMarkup,priceStep,priceSteps,num,uid,fresh,find,sum,gram,remaining,adjustSpool,cost,quote,onhand,reserved,avail,profit,print,order,stats,snapshot,encode,decode,restore};
 if(typeof module!=='undefined')module.exports=api;else root.Workshop=api;
 })(globalThis);

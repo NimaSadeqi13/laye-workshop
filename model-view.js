@@ -8,10 +8,10 @@ function modelCard(m){
  m.plates?.length?'<small>آمار صفحهٔ چاپ موجود است؛ مقدار هر محصول تأیید نشده.</small>':'<small>وزن و زمان معتبر هنوز موجود نیست.</small>';
  const costs=q?'<div class="model-quote">'+moneyTile('تکی',q.retail,'retail')+moneyTile('عمده',q.wholesale,'wholesale')+'<small class="model-cost">هزینهٔ ساخت: '+M(q.cost)+(p?'':' · بدون هزینهٔ جانبی')+'</small></div>':
  m.grams?'<small>نرخ قرقرهٔ '+E(m.material||'هم‌جنس')+' برای قیمت‌گذاری لازم است.</small>':'';
- return '<article class="card model-card"><div class="model-cover">'+img+'</div><div class="model-body">'+row(badge(ModelShelf.labels[m.group])+badge(p?'محصول تعریف شد':m.status==='candidate'?'تست تأیید نشده':'پیش‌نویس',!p))+'<h3>'+E(m.name)+'</h3>'+(m.material?'<small>جنس پروژه: <bdi>'+E(m.material)+'</bdi></small>':'')+stats+costs+
+ return '<article class="card model-card"><div class="model-cover">'+img+'</div><div class="model-body">'+row(badge(ModelShelf.labels[m.group])+badge(p?(p.archived?'محصول بایگانی شده':'محصول تعریف شد'):m.status==='candidate'?'تست تأیید نشده':'پیش‌نویس',!p))+'<h3>'+E(m.name)+'</h3>'+(m.material?'<small>جنس پروژه: <bdi>'+E(m.material)+'</bdi></small>':'')+stats+costs+
  '<details><summary>فایل‌ها و جزئیات</summary><ul>'+m.files.map(x=>'<li><bdi>'+E(x)+'</bdi></li>').join('')+'</ul>'+
  (m.plates?.length?'<ol>'+m.plates.map(x=>'<li>'+N(x.grams)+' گرم · '+timeShort(x.seconds)+(x.count!=null?' · '+N(x.count)+' قطعه':'')+'</li>').join('')+'</ol>':'')+'</details>'+
- b(p?'product:'+p.id:'model-new:'+m.sourceKey,p?'ویرایش محصول':'تعریف محصول از مدل','quiet')+'</div></article>';
+ b(p?(p.archived?'product-restore:':'product:')+p.id:'model-new:'+m.sourceKey,p?(p.archived?'بازگردانی محصول':'ویرایش محصول'):'تعریف محصول از مدل','quiet')+'</div></article>';
 }
 function modelCards(){const q=modelQuery.trim().toLocaleLowerCase();const a=(data.models||[]).filter(m=>(modelGroup==='all'||m.group===Number(modelGroup))&&(!q||m.name.toLocaleLowerCase().includes(q)||m.material.toLocaleLowerCase().includes(q)||m.files.some(f=>f.toLocaleLowerCase().includes(q))));return a.length?'<div class="grid model-grid">'+a.map(modelCard).join('')+'</div>':box((data.models||[]).length?'مدلی با این فیلتر پیدا نشد.':'برای افزودن فایل آماده، «وارد کردن مدل‌ها» را بزن.');}
 function renderModelSection(){return zone('مدل‌های کارگاه ('+N((data.models||[]).length)+')',

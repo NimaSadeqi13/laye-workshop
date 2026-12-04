@@ -1,11 +1,11 @@
 'use strict';
 const prefix='laye-static-';
-const cacheName=prefix+'spool-1';
+const cacheName=prefix+'products-1';
 const shell=[
- './','./style.css?v=mobile-2','./app-shell.css?v=spool-1',
- './core.js?v=spool-1','./render-spool.js?v=glass-2','./model-shelf.js?v=price-1',
- './model-view.js?v=mobile-2','./sync-config.js?v=sync-1','./sync.js?v=mobile-2',
- './storefront.js?v=mobile-2','./print-files.js?v=mobile-3','./app.js?v=spool-1',
+ './','./style.css?v=mobile-2','./app-shell.css?v=products-1',
+ './core.js?v=products-1','./render-spool.js?v=glass-2','./model-shelf.js?v=price-1',
+ './model-view.js?v=products-1','./sync-config.js?v=sync-1','./sync.js?v=mobile-2',
+ './storefront.js?v=mobile-2','./print-files.js?v=mobile-3','./app.js?v=products-1',
  './install.js?v=app-1','./manifest.webmanifest','./icons/laye.svg','./icons/laye-192.png',
  './icons/laye-512.png','./icons/laye-180.png'
 ];
