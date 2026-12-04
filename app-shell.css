@@ -110,3 +110,17 @@
 .product-photo-editor .product-photo img{object-fit:contain}
 .product-pick input{max-width:100%;font-size:.92rem}
 #photo-status:empty{display:none}
+
+/* Ready-product inventory */
+.inv-card{display:grid;align-content:start;gap:.72rem;min-width:0}
+.inv-card h3{margin:0 0 .25rem;overflow-wrap:anywhere}
+.inv-card p{margin:0}
+.inv-numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.inv-numbers>div{display:grid;justify-items:start;gap:.2rem;border:1px solid #75919d49;border-radius:12px;padding:.5rem .55rem;background:#75919d15;min-width:0}
+.inv-numbers>div.inv-highlight{border-color:#a1e2d675;background:#81d0bc24}
+.inv-numbers strong{font-size:clamp(1.09rem,4vw,1.55rem);overflow-wrap:anywhere;line-height:1.26}
+.inv-numbers span{font-size:.77rem;color:var(--muted)}
+.inv-history{margin-top:1rem}
+.inv-history .tbl,.inv-history .empty{margin-top:.7rem}
+.inv-card button{min-height:44px}
+@media(max-width:850px){.laye-app .app-dock{grid-template-columns:repeat(6,minmax(0,1fr))}}

@@ -4,7 +4,7 @@ const key='laye.workshop.v1', persian=new Intl.NumberFormat('fa-IR',{maximumFrac
 const E=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const N=x=>persian.format(x), M=x=>N(Math.round(x))+' تومان', D=x=>{try{return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'medium'}).format(new Date(x+'T12:00:00'))}catch{return E(x)||'—'}};
 const today=()=>{let d=new Date();return [d.getFullYear(),('0'+(d.getMonth()+1)).slice(-2),('0'+d.getDate()).slice(-2)].join('-')};
-const nav=[['home','◈','داشبورد'],['spools','◉','فیلامنت'],['products','▣','محصولات'],['prints','▤','تولید'],['orders','☷','سفارش‌ها'],['shops','▥','ویترین‌ها'],['service','⚙','سرویس پرینتر'],['settings','⬇','تنظیمات و بکاپ']];
+const nav=[['home','◈','داشبورد'],['spools','◉','فیلامنت'],['products','▣','محصولات'],['inventory','▥','انبار'],['prints','▤','تولید'],['orders','☷','سفارش‌ها'],['shops','▥','ویترین‌ها'],['service','⚙','سرویس پرینتر'],['settings','⬇','تنظیمات و بکاپ']];
 const statuses={new:'ثبت اولیه',confirmed:'تأیید / رزرو',printing:'در حال تولید',ready:'آماده تحویل',done:'تکمیل‌شده',cancel:'لغوشده'};
 const tier={simple:'ساده',medium:'متوسط',fine:'پیچیده / ظریف'};
 const entryParams=new URLSearchParams(location.search||'');
@@ -24,6 +24,7 @@ const table=(headers,rows,empty)=>rows.length?'<div class="tbl" tabindex="0" ari
 const glyphs={
  home:'<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>',
  spools:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="m8 5 1.4 4.7m5.2 4.6L16 19m3-11-4.7 1.4M9.7 14.6 5 16"/>',
+ inventory:'<path d="M3 9 12 4l9 5v11H3V9zm4 11v-8h10v8M7 16h10"/>',
  products:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
  prints:'<path d="M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7zm9-3h1"/>',
  orders:'<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M9 10h6m-6 4h6m-6 4h4"/>',
@@ -37,9 +38,9 @@ const glyphs={
 const icon=k=>'<svg class="shell-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+glyphs[k]+'</svg>';
 const wordmark=()=>'<span class="mark app-mark" aria-hidden="true"><img src="icons/laye.svg" alt="" width="44" height="44"></span>';
 const brand=()=>'<div class="brand app-brand">'+wordmark()+'<div><strong>لایه</strong><p>مدیریت کارگاه پرینت سه‌بعدی</p></div></div>';
-const primaryMobile=['home','spools','products','orders'];
+const primaryMobile=['home','spools','products','inventory','orders'];
 const sections=[
- ['کارگاه',['home','spools','products','prints','orders']],
+ ['کارگاه',['home','spools','products','inventory','prints','orders']],
  ['مدیریت',['shops','service','settings']]
 ];
 const navItem=(key,label='')=>{
@@ -68,7 +69,8 @@ function shopSnapshot(index){
  const selected=W.shopProducts(data,index);
  return {...p,items:p.items.map((row,i)=>{
   const thumb=productPhoto(selected[i]);
-  return thumb?{...row,thumb}:row;
+  const colors=data.shops[index].showColors===false?[]:W.productionColors(data,selected[i]);
+  return {...row,...(thumb?{thumb}:{}),...(colors.length?{colors}:{})};
  })};
 }
 function publicView(){
@@ -85,7 +87,8 @@ function publicView(){
   return;
  }
  message('ویترین لایه','در حال دریافت محصولات…',true);
- Promise.resolve().then(()=>window.LayeStorefront.read(hash.slice(3))).then(show)
+ const parts=new URLSearchParams(hash.slice(1));
+ Promise.resolve().then(()=>window.LayeStorefront.read(parts.get('s'))).then(p=>show(window.LayeStorefront.attachColors(p,parts.get('c'))))
   .catch(()=>{if(location.hash===hash)message('ویترین باز نشد','اتصال اینترنت را بررسی کن و صفحه را دوباره باز کن.');});
 }
 function home(){
@@ -96,7 +99,7 @@ const countModels=(data.models||[]).length;
 return '<section class="work-summary"><div class="work-copy"><p class="eyebrow">داشبورد کارگاه</p><h1>کارگاه لایه</h1><p class="muted">'+(s.low.length?N(s.low.length)+' قرقره نزدیک به اتمام است':'موجودی، تولید و سفارش‌ها در یک نگاه')+'</p>'+
  '<div class="work-actions">'+b('print','ثبت پرینت','primary')+b('order','ثبت سفارش','quiet')+'</div></div>'+
  '<div class="work-counts"><div><strong>'+N(countModels)+'</strong><span>مدل در کارگاه</span></div><div><strong>'+N(openOrders)+'</strong><span>سفارش باز</span></div><div><strong>'+N(data.spools.length)+'</strong><span>قرقره</span></div></div></section>'+
- '<div class="grid metric-grid app-metrics">'+metric('spools','فیلامنت باقی‌مانده',N(s.grams)+' گرم',N(data.spools.length)+' قرقره در انبار')+metric('products','ارزش انبار آماده',M(s.inventory),'با هزینهٔ ساخت امروز')+metric('prints','نرخ سلامت تولید',s.rate===null?'—':N(s.rate)+'٪',N(s.good)+' سالم از '+N(s.good+s.bad)+' نوبت')+metric('orders','سود سفارش‌های تحویل‌شده',M(s.profit),'پس از هزینهٔ ساخت و سفارش')+'</div>'+
+ '<div class="grid metric-grid app-metrics">'+metric('spools','فیلامنت باقی‌مانده',N(s.grams)+' گرم',N(data.spools.length)+' قرقره در انبار')+metric('inventory','ارزش انبار آماده',M(s.inventory),'محصولات دارای هزینهٔ ساخت')+metric('prints','نرخ سلامت تولید',s.rate===null?'—':N(s.rate)+'٪',N(s.good)+' سالم از '+N(s.good+s.bad)+' نوبت')+metric('orders','سود سفارش‌های تحویل‌شده',M(s.profit),'پس از هزینهٔ ساخت و سفارش')+'</div>'+
 zone('هشدارها',s.low.length?grid(s.low.map(x=>card('<h3>'+E(x.name)+'</h3><p class="bad">'+N(W.remaining(data,x))+' گرم باقی مانده</p>')).join('')):box('هشدار کمبود فیلامنت ثبت نشده.'))+
 zone('خلاصهٔ تولید',row(card('<strong>'+N(s.waste)+' گرم ضایعات</strong><p class="muted">هزینهٔ ثبت‌شده: '+M(s.wasteCost)+'</p>')+b('go:prints','تاریخچهٔ تولید')))+
 zone('آخرین سفارش‌ها',orderTable([...data.orders].reverse().slice(0,5),false));
@@ -126,16 +129,42 @@ function productCards(){
  const q=productQuery.trim().toLocaleLowerCase();
  const a=data.products.filter(p=>!!p.archived===(productView==='archived')&&(!q||[p.name,p.description,spoolName(p.spool)].some(v=>v.toLocaleLowerCase().includes(q))));
  if(!a.length)return box(q?'محصولی با این جست‌وجو پیدا نشد.':productView==='archived'?'محصول بایگانی‌شده‌ای نیست.':'برای شروع «محصول جدید» را بزن.');
- return '<div class="grid product-grid">'+a.map(p=>{const prices=W.quote(data,p);return '<article class="card product-card"><div class="product-intro"><div class="product-photo">'+productImage(productPhoto(p))+'</div><div><h3>'+E(p.name)+'</h3><small>'+E(spoolName(p.spool))+'</small></div></div>'+
+ return '<div class="grid product-grid">'+a.map(p=>{const prices=W.quote(data,p);return '<article class="card product-card"><div class="product-intro"><div class="product-photo">'+productImage(productPhoto(p))+'</div><div><h3>'+E(p.name)+'</h3><small>'+E(p.stockOnly?'فقط موجودی؛ قیمت‌گذاری نشده':spoolName(p.spool))+'</small></div></div>'+
  '<div class="product-stock"><span>آماده <b>'+N(W.onhand(data,p))+'</b></span><span>رزرو <b>'+N(W.reserved(data,p))+'</b></span><span>آزاد <b>'+N(Math.max(0,W.avail(data,p)))+'</b></span></div>'+
- '<div class="model-quote">'+moneyTile('تکی',prices.retail,'retail')+moneyTile('عمده',prices.wholesale,'wholesale')+'<small class="model-cost">هزینهٔ ساخت: '+M(prices.cost)+'</small></div>'+
- '<div class="tools product-tools">'+b('product:'+p.id,'ویرایش')+(p.archived?b('product-restore:'+p.id,'بازگردانی','primary'):b('product-photo:'+p.id,productPhoto(p)?'تغییر عکس':'افزودن عکس')+b('product-archive:'+p.id,'حذف از فهرست','product-danger'))+'</div></article>'}).join('')+'</div>';
+ (p.stockOnly?'<p class="muted">قیمت ساخت هنوز مشخص نشده.</p>':'<div class="model-quote">'+moneyTile('تکی',prices.retail,'retail')+moneyTile('عمده',prices.wholesale,'wholesale')+'<small class="model-cost">هزینهٔ ساخت: '+M(prices.cost)+'</small></div>')+
+ '<div class="tools product-tools">'+b('product:'+p.id,p.stockOnly?'تکمیل قیمت‌گذاری':'ویرایش')+b('stock-edit:'+p.id,'ثبت موجودی')+(p.archived?b('product-restore:'+p.id,'بازگردانی','primary'):b('product-photo:'+p.id,productPhoto(p)?'تغییر عکس':'افزودن عکس')+b('product-archive:'+p.id,'حذف از فهرست','product-danger'))+'</div></article>'}).join('')+'</div>';
 }
 function products(){
  const active=W.activeProducts(data).length;
  return heading('محصولات کارگاه','عکس، قیمت و موجودی محصولات را از همین‌جا مدیریت کن.',b('product','محصول جدید','primary'))+
  zone('فهرست محصولات','<div class="product-list-bar"><label class="visually-hidden" for="product-search">جست‌وجوی محصول</label><input id="product-search" type="search" placeholder="جست‌وجوی محصول…" value="'+E(productQuery)+'"><div class="tools">'+
  [['active','فعال ('+N(active)+')'],['archived','بایگانی ('+N(data.products.length-active)+')']].map(([key,label])=>b('product-list:'+key,label,productView===key?'primary':'','aria-pressed="'+(productView===key)+'"')).join('')+'</div></div><div id="product-results">'+productCards()+'</div>')+renderModelSection();
+}
+let invFilter='ready',invQuery='';
+const invNorm=s=>String(s??'').toLocaleLowerCase('fa').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[‌\s]+/g,' ').trim();
+const stockN=(caption,count,highlight=false)=>'<div'+(highlight?' class="inv-highlight"':'')+'><strong>'+N(count)+'</strong><span>'+caption+'</span></div>';
+function inventoryRows(){
+ const q=invNorm(invQuery);
+ const products=data.products.filter(p=>(invFilter==='all'||W.onhand(data,p)>0||W.reserved(data,p)>0)&&(!q||invNorm(p.name).includes(q)));
+ if(!products.length)return box(q?'قطعه‌ای با این نام پیدا نشد.':'موجودی ثبت نشده. اگر از قبل چاپ کردی، تعدادش را ثبت کن.');
+ return '<div class="grid product-grid">'+products.map(p=>{
+  const physical=W.onhand(data,p),held=W.reserved(data,p),free=physical-held;
+  return '<article class="card inv-card"><div class="product-intro"><div class="product-photo">'+productImage(productPhoto(p))+'</div><div><h3>'+E(p.name)+'</h3>'+
+   '<small>'+E(p.archived?'محصول بایگانی‌شده':p.stockOnly?'فقط موجودی؛ قیمت‌گذاری نشده':'قطعهٔ کارگاه')+'</small></div></div>'+
+   '<div class="inv-numbers">'+stockN('روی قفسه',physical,true)+stockN('رزروشده',held)+stockN('آزاد',Math.max(0,free))+'</div>'+
+   (free<0?'<p class="bad">برای رزروها '+N(-free)+' قطعه کم است.</p>':'')+
+   '<div class="tools">'+b('stock-edit:'+p.id,'ثبت شمارش')+b('stock-add:'+p.id,'افزودن تعداد','quiet')+'</div></article>';
+ }).join('')+'</div>';
+}
+function inventory(){
+ const totals=data.products.reduce((n,p)=>{const a=W.onhand(data,p),r=W.reserved(data,p);return [n[0]+a,n[1]+r,n[2]+Math.max(0,a-r)]},[0,0,0]);
+ const changes=data.products.flatMap(p=>(p.stockAdjustments||[]).map(x=>({...x,product:p.name}))).sort((a,b)=>(b.created||b.date).localeCompare(a.created||a.date));
+ return heading('انبار قطعات','موجودی چاپ‌های قبلی، شمارش قفسه و وضعیت رزرو.',b('stock-edit','ثبت موجودی','primary')+b('stock-new','قطعهٔ جدید'))+
+ '<div class="card inv-numbers inv-summary">'+stockN('کل قطعات روی قفسه',totals[0],true)+stockN('رزروشده',totals[1])+stockN('آمادهٔ تخصیص',totals[2])+'</div>'+
+ zone('موجودی محصولات','<div class="product-list-bar"><label class="visually-hidden" for="inventory-search">جست‌وجوی قطعه</label><input id="inventory-search" type="search" placeholder="جست‌وجوی قطعه…" value="'+E(invQuery)+'"><div class="tools">'+
+ [['ready','موجود یا رزروشده'],['all','همهٔ محصولات']].map(([key,label])=>b('inventory-view:'+key,label,invFilter===key?'primary':'','aria-pressed="'+(invFilter===key)+'"')).join('')+'</div></div><div id="inventory-results">'+inventoryRows()+'</div>')+
+ '<details class="card inv-history"><summary>سوابق اصلاح موجودی ('+N(changes.length)+')</summary>'+
+ table(['تاریخ','محصول','نوع ثبت','قبل ← بعد','یادداشت'],changes.map(x=>[dt(x.date),E(x.product),x.mode==='add'?'افزودن تعداد':'شمارش',N(x.before)+' ← '+N(x.after),E(x.note||'—')]),'هنوز اصلاح موجودی ثبت نشده.')+'</details>';
 }
 function prints(){const s=W.stats(data);const f=rv().filter(x=>filter==='all'||x.result===filter);return heading('ثبت تولید','پرینت سالم به انبار می‌رود؛ ضایعات تنها از فیلامنت کم می‌شود.',b('print','ثبت پرینت','primary'))+
 '<p class="notice">'+N(s.good)+' پرینت سالم · '+N(s.bad)+' پرینت خراب · '+N(s.waste)+' گرم ضایعات · هزینهٔ ضایعات '+M(s.wasteCost)+'</p>'+
@@ -151,7 +180,7 @@ function shops(){
  return heading('ویترین‌های مشتری','انتخاب ویترین، پیش‌نمایش چیزی که مشتری می‌بیند و ساخت لینک.',b('shop','تنظیم ویترین')+b('share','ساخت لینک مشتری','primary'))+
  '<div class="tools bar" aria-label="انتخاب ویترین">'+W.shops.map((s,i)=>b('shop-tab:'+i,s+' · '+N(W.shopProducts(data,i).length),i===activeShop?'primary':'','aria-pressed="'+(i===activeShop)+'"')).join('')+'</div>'+
  '<section class="zone"><div class="ly-preview-head"><h2>پیش‌نمایش مشتری</h2>'+b('shop-width',shopPhone?'پیش‌نمایش تمام‌عرض':'پیش‌نمایش گوشی','','aria-pressed="'+shopPhone+'"')+'</div>'+
- '<p class="notice">قیمت: '+priceMode[sh.price]+' · موجودی: '+(sh.stock?'نمایان':'مخفی')+' · برای ارسال تغییرات، لینک تازه بساز.</p>'+
+ '<p class="notice">قیمت: '+priceMode[sh.price]+' · موجودی: '+(sh.stock?'نمایان':'مخفی')+' · رنگ‌ سفارش: '+(sh.showColors===false?'مخفی':'نمایان')+' · برای ارسال تغییرات، لینک تازه بساز.</p>'+
  '<div class="ly-preview" data-phone="'+shopPhone+'" id="shop-preview"></div></section>'+
  zone('نمای کلی مدیر',table(['ویترین','محصول','قیمت','موجودی'],W.shops.map((s,i)=>[E(s),N(W.shopProducts(data,i).length),priceMode[data.shops[i].price],data.shops[i].stock?'نمایش':'مخفی']),'—'));
 }
@@ -199,8 +228,8 @@ const sync=createLayeSync({
   raw:()=>localStorage.getItem(key) || JSON.stringify(W.fresh()),
   validate:payload=>{const x=W.restore(JSON.stringify(payload));if(x.models)x.models=x.models.map(ModelShelf.check);return x;},
   apply:payload=>{persist(payload);render();},
-  empty:x=>['spools','models','products','prints','orders','service'].every(k=>!x[k]?.length)&&x.rate===5000&&x.min===150&&W.priceStep(x)===1000&&x.shops.every(s=>s.price==='retail'&&s.stock===true),
-  blocked:()=>!!storageIssue||dlg.open||['model-search','product-search'].includes(document.activeElement?.id),
+  empty:x=>['spools','models','products','prints','orders','service'].every(k=>!x[k]?.length)&&x.rate===5000&&x.min===150&&W.priceStep(x)===1000&&x.shops.every(s=>s.price==='retail'&&s.stock===true&&s.showColors!==false),
+  blocked:()=>!!storageIssue||dlg.open||['model-search','product-search','inventory-search'].includes(document.activeElement?.id),
   backup:exportCopy,repaint:updateSyncPanel
 });
 function settings(){return heading('تنظیمات و بکاپ','همگام‌سازی خصوصی، تنظیمات هزینه و بکاپ دستی.')+
@@ -208,7 +237,7 @@ grid('<article id="sync-panel" class="card"></article>'+(window.LayePrintFiles?'
 card('<h3>پشتیبان‌گیری</h3><p class="muted">برای انتقال بین دستگاه‌ها از بکاپ استفاده کن. فایل بکاپ شامل داده‌های خصوصی کارگاه است.</p><div class="tools">'+b('backup','دانلود بکاپ JSON','primary')+b('restore','بازیابی بکاپ')+'</div><input type="file" id="backup-in" accept=".json,application/json" hidden>'))}
 function render(){if(isCustomer()){publicView();return}
 const keepFiles=page==='settings'?$('#print-files-panel'):null;
-data??=load();let v={home,spools,products,prints,orders,shops,service,settings};
+data??=load();let v={home,spools,products,inventory,prints,orders,shops,service,settings};
 app.innerHTML=appFrame((storageIssue?'<p class="notice bad">'+E(storageIssue)+'</p>':'')+v[page]());if(keepFiles?.isConnected===false)$('#print-files-panel')?.replaceWith(keepFiles);if(page==='shops')window.LayeCatalog.mount($('#shop-preview'),shopSnapshot(activeShop),{preview:true});updateSyncPanel();}
 const input=(name,label,val='',type='text',extra='',wide=false)=>'<label class="'+(wide?'wide':'')+'">'+E(label)+'<input name="'+E(name)+'" type="'+type+'" value="'+E(val)+'" '+extra+'></label>';
 const req=(n,l,v)=>input(n,l,v,'text','required maxlength="120"');
@@ -218,7 +247,7 @@ const area=(n,l,v)=>'<label class="wide">'+E(l)+'<textarea name="'+E(n)+'" maxle
 const opts=(name,label,a,chosen='',wide=false)=>'<label class="'+(wide?'wide':'')+'">'+E(label)+'<select name="'+E(name)+'">'+a.map(([k,l])=>'<option value="'+E(k)+'" '+(String(k)===String(chosen)?'selected':'')+'>'+E(l)+'</option>').join('')+'</select></label>';
 const chk=(n,l,on)=>'<label class="chk"><input type="checkbox" name="'+E(n)+'" '+(on?'checked':'')+'>'+E(l)+'</label>';
 const sOpts=()=>data.spools.map(s=>[s.id,s.name+' · '+s.material+' · '+N(W.remaining(data,s))+' گرم']);
-const pOpts=existing=>data.products.filter(p=>!p.archived||p.id===existing).map(p=>[p.id,p.name+(p.archived?' (بایگانی)':'')]);
+const pOpts=existing=>data.products.filter(p=>!p.stockOnly&&(!p.archived||p.id===existing)).map(p=>[p.id,p.name+(p.archived?' (بایگانی)':'')]);
 const remember=()=>'<p class="wide notice" id="live"></p>';
 const value=n=>form.elements.namedItem(n)?.value??'';
 function productPhotoFields(p,source){
@@ -282,6 +311,26 @@ form.addEventListener('click',e=>{
 function open(kind,id,fromModel){
  let p,html='',title='';
  const get=k=>W.find(data[k],id);
+ if(kind==='stock-edit'||kind==='stock-add'||kind==='stock-new'){
+  const product=get('products');
+  const mode=kind==='stock-edit'?'count':'add';
+  title=kind==='stock-new'?'ثبت قطعهٔ جدید در انبار':mode==='count'?'ثبت شمارش انبار':'افزودن تعداد به انبار';
+  let choice;
+  if(kind==='stock-new')choice=req('stockName','نام قطعه','');
+  else if(product)choice='<p class="wide notice"><strong>'+E(product.name)+'</strong></p><input type="hidden" name="stockTarget" value="'+E('p:'+product.id)+'">';
+  else {
+   const untied=(data.models||[]).filter(m=>!data.products.some(p=>p.modelSource===m.sourceKey||invNorm(p.name)===invNorm(m.name)));
+   if(!data.products.length&&!untied.length){open('stock-new');return;}
+   const option=(value,label)=>'<option value="'+E(value)+'">'+E(label)+'</option>';
+   choice='<label class="wide">محصول یا مدل<select name="stockTarget" required><option value="">انتخاب کن</option>'+
+    (data.products.length?'<optgroup label="محصولات کارگاه">'+data.products.map(p=>option('p:'+p.id,p.name+(p.archived?' (بایگانی)':''))).join('')+'</optgroup>':'')+
+    (untied.length?'<optgroup label="مدل‌های کارگاه بدون محصول">'+untied.map(m=>option('m:'+m.sourceKey,m.name)).join('')+'</optgroup>':'')+'</select></label>';
+  }
+  html=choice+(kind==='stock-new'?'':opts('stockMode','نوع ثبت',[['count','شمارش: تعداد واقعی روی قفسه'],['add','افزودن: تعداد چاپ‌های قبلی که هنوز ثبت نشده']],mode,true))+
+   input('stockQuantity','تعداد قطعه',mode==='count'&&product?W.onhand(data,product):'','number','min="0" max="1000000" step="1" inputmode="numeric" required',true)+
+   input('stockNote','یادداشت (اختیاری)','','text','maxlength="200" placeholder="مثلاً چاپ‌های قبل از ثبت در لایه"',true)+
+   '<p class="muted wide">از فیلامنت کم نمی‌شود و سابقهٔ تولید، قیمت‌ها و سفارش‌ها تغییر نمی‌کنند.</p>'+remember();
+ }
  if(kind==='spool-adjust'){
   p=get('spools');if(!p){tell('قرقره پیدا نشد.');return;}
   title='ثبت ماندهٔ قرقره';
@@ -301,17 +350,17 @@ function open(kind,id,fromModel){
     ?'محصول به بایگانی می‌رود و از تولید، سفارش جدید و ویترین تازه کنار گذاشته می‌شود. سوابق و موجودی حفظ می‌شوند. لینک‌های مشتری که قبلاً ساخته شده‌اند تغییر نمی‌کنند.'
     :'محصول به فهرست فعال و ویترین‌های انتخاب‌شدهٔ قبلی برمی‌گردد. لینک‌های قبلی تغییر نمی‌کنند.')+'</p>');
  }
- if(kind==='product'){if(!data.spools.length){go('spools');tell('اول یک قرقره ثبت کن.');return}p=get('products')||{level:'simple',...W.defaultMarkup,opening:0,extra:0,channels:[],...(fromModel?{name:fromModel.name,spool:ModelShelf.spool(data,fromModel)?.id||'',grams:fromModel.grams,hours:fromModel.seconds?fromModel.seconds/3600:undefined}:{})};p={...p,...W.productMarkup(p)};title=id?'ویرایش محصول':'تعریف محصول';
- html=productPhotoFields(p,fromModel)+req('name','نام محصول',p.name)+opts('spool','قرقرهٔ مبنای قیمت',fromModel?[['','قرقرهٔ هم‌جنس را تعیین کن'],...sOpts()]:sOpts(),p.spool)+no('grams','وزن هر عدد با ساپورت (گرم)',p.grams,.001)+no('hours','ساعت پرینت هر عدد',p.hours)+no('extra','هزینهٔ جانبی هر عدد (تومان)',p.extra,0,1)+opts('level','پیچیدگی',Object.entries(tier),p.level)+no('wholesale','سود افزودهٔ عمده (%)',p.wholesale)+no('retail','سود افزودهٔ تک (%)',p.retail)+no('opening','موجودی اولیه (بدون ثبت پرینت)',p.opening,0,1)+area('description','توضیح قابل‌نمایش به مشتری (اختیاری)',p.description)+
+ if(kind==='product'){if(!data.spools.length){go('spools');tell('اول یک قرقره ثبت کن.');return}p=get('products')||{level:'simple',...W.defaultMarkup,opening:0,extra:0,channels:[],...(fromModel?{name:fromModel.name,spool:ModelShelf.spool(data,fromModel)?.id||'',grams:fromModel.grams,hours:fromModel.seconds?fromModel.seconds/3600:undefined}:{})};p={...p,...W.productMarkup(p)};if(p.stockOnly){p.grams=undefined;p.hours=undefined;}title=id?'ویرایش محصول':'تعریف محصول';
+ html=productPhotoFields(p,fromModel)+req('name','نام محصول',p.name)+opts('spool','قرقرهٔ مبنای قیمت',fromModel||p.stockOnly?[['','قرقرهٔ هم‌جنس را تعیین کن'],...sOpts()]:sOpts(),p.spool)+no('grams','وزن هر عدد با ساپورت (گرم)',p.grams,.001)+no('hours','ساعت پرینت هر عدد',p.hours)+no('extra','هزینهٔ جانبی هر عدد (تومان)',p.extra,0,1)+opts('level','پیچیدگی',Object.entries(tier),p.level)+no('wholesale','سود افزودهٔ عمده (%)',p.wholesale)+no('retail','سود افزودهٔ تک (%)',p.retail)+no('opening','موجودی اولیه (بدون ثبت پرینت)',p.opening,0,1)+area('description','توضیح قابل‌نمایش به مشتری (اختیاری)',p.description)+
  '<fieldset><legend>نمایش در ویترین‌ها</legend>'+W.shops.map((s,i)=>chk('c'+i,s,p.channels.includes(i))).join('')+'</fieldset>'+remember();}
- if(kind==='print'){if(!data.spools.length){go('spools');tell('اول یک قرقره ثبت کن.');return}const first=W.activeProducts(data)[0];p={result:first?'good':'bad'};title='ثبت پرینت';
+ if(kind==='print'){if(!data.spools.length){go('spools');tell('اول یک قرقره ثبت کن.');return}const first=W.readyProducts(data)[0];p={result:first?'good':'bad'};title='ثبت پرینت';
  html=date('date','تاریخ',today())+opts('result','نتیجهٔ تولید',[['good','سالم'],['bad','خراب / ضایعات']],p.result)+opts('product','محصول',[['','بدون محصول (فقط ضایعات)'],...pOpts()],first?.id||'')+opts('spool','قرقرهٔ مصرفی',sOpts(),first?.spool)+no('qty','تعداد قطعهٔ سالم',1,0,1)+no('grams','کل وزن مصرفی با ساپورت (گرم)','',.001)+no('hours','کل ساعت پرینت',0)+no('extra','هزینهٔ جانبی این نوبت (تومان)',0,0,1)+input('file','نام فایل STL / 3MF (اختیاری)','','text','maxlength="180"',true)+area('note','تنظیمات اسلایسر / علت خرابی','')+remember();}
- if(kind==='order'){const old=get('orders'),first=W.activeProducts(data)[0];if(!old&&!first){go('products');tell('اول یک محصول فعال تعریف کن.');return}p=old||{product:first.id,date:today(),type:'retail',qty:1,extra:0,status:'new'};title=id?'ویرایش سفارش':'ثبت سفارش';
+ if(kind==='order'){const old=get('orders'),first=W.readyProducts(data)[0];if(!old&&!first){go('products');tell('اول یک محصول فعال تعریف کن.');return}p=old||{product:first.id,date:today(),type:'retail',qty:1,extra:0,status:'new'};title=id?'ویرایش سفارش':'ثبت سفارش';
  html=req('customer','نام مشتری',p.customer)+date('date','تاریخ سفارش',p.date)+opts('product','محصول',pOpts(p.product),p.product)+opts('type','نوع فروش',[['retail','تکی'],['wholesale','عمده']],p.type)+no('qty','تعداد',p.qty,1,1)+no('unit','قیمت فروش هر عدد (تومان)',p.unit??W.quote(data,W.find(data.products,p.product))[p.type],0,1)+no('extra','هزینهٔ مستقیم سفارش (تومان)',p.extra,0,1)+opts('status','وضعیت',Object.entries(statuses),p.status)+area('note','یادداشت سفارش (اختیاری)',p.note)+remember();}
  if(kind==='service'){p=get('service')||{date:today(),cost:0,kind:'سرویس دوره‌ای'};title=id?'ویرایش سرویس':'ثبت سرویس پرینتر';
  html=req('printer','نام پرینتر',p.printer)+date('date','تاریخ انجام',p.date)+opts('kind','نوع خدمت',[['سرویس دوره‌ای','سرویس دوره‌ای'],['تعمیر','تعمیر'],['تعویض قطعه','تعویض قطعه'],['کالیبراسیون','کالیبراسیون']],p.kind)+no('cost','هزینه (تومان)',p.cost,0,1)+date('next','موعد بعدی (اختیاری)',p.next,false)+area('note','کار انجام‌شده / قطعات',''+(p.note??''));}
  if(kind==='shop'){p=data.shops[activeShop];title='تنظیمات '+W.shops[activeShop];
- html=opts('price','نمایش قیمت',[['retail','تک'],['wholesale','عمده'],['hidden','مخفی']],p.price)+'<fieldset><legend>موجودی</legend>'+chk('stock','نمایش موجود / ناموجود',p.stock)+'</fieldset>';}
+ html=opts('price','نمایش قیمت',[['retail','تک'],['wholesale','عمده'],['hidden','مخفی']],p.price)+'<fieldset><legend>موجودی</legend>'+chk('stock','نمایش موجود / ناموجود',p.stock)+'</fieldset><fieldset><legend>رنگ‌های قابل تولید</legend>'+chk('showColors','نمایش رنگ‌های قابل سفارش',p.showColors!==false)+'</fieldset>';}
  if(kind==='prefs'){title='پیش‌فرض‌های کارگاه';html=no('rate','نرخ ساعتی برق و استهلاک (تومان)',data.rate,0,1)+no('min','آستانهٔ کمبود (گرم)',data.min)+opts('priceRound','گرد کردن قیمت فروش به بالا',W.priceSteps.map(step=>[step,'مضرب '+M(step)]),W.priceStep(data),true);}
  if(kind==='share'){
   title='لینک '+W.shops[activeShop];const u=new URL(location.href);u.search='';
@@ -321,7 +370,8 @@ function open(kind,id,fromModel){
    const snapshot=shopSnapshot(activeShop);
    html='<p class="wide notice">این لینک بدون ورود باز می‌شود. فقط '+N(snapshot.items.length)+' محصول این گروه و قیمت و موجودی مجازشان همراه تصاویرشان دیده می‌شود. فایل چاپ و اطلاعات کارگاه در لینک نیست. لینک تصویری تا ۹۰ روز اعتبار دارد.</p><div id="storefront-link-box" class="wide"></div>';
   } else {
-   u.hash='v='+W.encode(W.snapshot(data,activeShop));
+   const snapshot=shopSnapshot(activeShop);
+   u.hash='v='+W.encode({...snapshot,items:snapshot.items.map(({thumb,...item})=>item)});
    html='<p class="wide notice">این لینک متنی است. برای لینک تصویری ابتدا وارد حساب کارگاه شو.</p><label class="wide">آدرس ویترین<input id="share-link" class="snapshot-link" readonly value="'+E(u.href)+'"></label>';
   }
  }
@@ -334,6 +384,19 @@ function go(v){page=v;filter='all';render();window.scrollTo({top:0});Array.from(
 function live(changed){const el=$('#live'),k=editor?.kind;if(!el)return;
 const sp=W.find(data.spools,value('spool')), pr=W.find(data.products,value('product'));
 const n=W.num;
+if(['stock-edit','stock-add','stock-new'].includes(k)){
+ const mode=value('stockMode')||'add',target=value('stockTarget');
+ const p=target.startsWith('p:')?W.find(data.products,target.slice(2)):null;
+ const before=p?W.onhand(data,p):0,held=p?W.reserved(data,p):0;
+ const input=form.elements.stockQuantity;input.min=mode==='add'?1:0;
+ if(changed==='stockTarget')input.value=mode==='count'?before:'';
+ const effective=input.value;
+ if(effective===''){el.textContent='تعداد را وارد کن.';return;}
+ const after=mode==='add'?before+Number(effective):Number(effective);
+ el.textContent='موجودی ثبت‌شده: '+N(before)+' ← پس از ذخیره: '+N(after)+(held?' · رزرو: '+N(held):'')+
+  (after<held?' · شمارش کمتر از تعداد رزروشده است.':'');
+ return;
+}
 if(k==='spool-adjust'){
  const s=W.find(data.spools,editor.id),raw=value('measured');if(!s||raw===''){el.textContent='ماندهٔ واقعی را وارد کن.';return;}
  const diff=Math.round((Number(raw)-W.remaining(data,s))*1000)/1000;
@@ -343,6 +406,7 @@ if(k==='spool'){el.textContent='قیمت هر گرم: '+N(n(value('price'))/Math
  if(changed==='color'||changed==='material'){const view=$('#spool-preview');if(view)view.outerHTML=spoolPicture(value('color'),value('material'),true);}}
 
 if(k==='product'){
+ if(!sp||!value('grams')||!value('hours')){el.textContent='برای محاسبه، قرقره، وزن و زمان هر قطعه را مشخص کن.';return;}
  let q=W.quote(data,{spool:value('spool'),grams:n(value('grams')),hours:n(value('hours')),extra:n(value('extra')),retail:n(value('retail')),wholesale:n(value('wholesale'))});
  el.textContent='هزینه: '+M(q.cost)+' · عمده: '+M(q.wholesale)+' · تک: '+M(q.retail);}
 if(k==='print'){if(changed==='product'&&pr){form.elements.spool.value=pr.spool;applyRecipe(pr)}
@@ -364,9 +428,11 @@ if(kind==='share'){
  if(!el&&host){
   const current=editor;submit.disabled=true;
   try{
-   const token=await window.LayeStorefront.create(shopSnapshot(activeShop),sync.privateFetch);
+   const snapshot=shopSnapshot(activeShop);
+   const palette=window.LayeStorefront.colorFragment(snapshot.items);
+   const token=await window.LayeStorefront.create(snapshot,sync.privateFetch);
    if(editor!==current||!dlg.open)return;
-   const u=new URL(location.href);u.hash='s='+token;u.search='';
+   const u=new URL(location.href);u.hash='s='+token+(palette?'&c='+palette:'');u.search='';
    host.innerHTML='<label>آدرس ویترین<input id="share-link" class="snapshot-link" readonly value="'+E(u.href)+'"></label>';
    submit.textContent='کپی لینک';$('#share-link').focus();
   }catch{if(editor===current&&dlg.open)$('#err').textContent='لینک ساخته نشد. اتصال و ورود را بررسی کن و دوباره بزن.';}
@@ -378,6 +444,20 @@ if(kind==='share'){
 const f=new FormData(form), s=k=>trim(f.get(k)), n=k=>W.num(f.get(k)), next=structuredClone(data), i=id||W.uid();
 const up=(k,x)=>{let pos=next[k].findIndex(a=>a.id===i);if(pos<0)next[k].push(x);else next[k][pos]=x};
 try{
+ if(['stock-edit','stock-add','stock-new'].includes(kind)){
+  if(s('stockQuantity')==='')throw Error('تعداد قطعه را وارد کن.');
+  const target=s('stockTarget'),mode=s('stockMode')||'add';
+  let pid=target.startsWith('p:')?target.slice(2):null;
+  if(!pid){
+   const model=target.startsWith('m:')?next.models?.find(x=>x.sourceKey===target.slice(2)):null;
+   if(kind!=='stock-new'&&!model)throw Error('ابتدا محصول یا مدل را انتخاب کن.');
+   if(Number(s('stockQuantity'))<1)throw Error('برای ثبت قطعهٔ جدید، تعداد باید بیشتر از صفر باشد.');
+   const p=W.stockProduct(next,i,model?.name||s('stockName'));pid=p.id;if(model)p.modelSource=model.sourceKey;
+  }
+  const event=W.stockMovement(next,pid,mode,Number(s('stockQuantity')),today(),s('stockNote'));
+  if(!event){dlg.close();tell('موجودی تغییری نکرد.');return;}
+  persist(next);dlg.close();render();tell('موجودی قطعه ثبت شد.');return;
+ }
  if(kind==='spool'){if(!s('name')||!s('color')||!s('material'))throw Error('نام، رنگ و جنس قرقره را وارد کن.');
  const previous=W.find(next.spools,i);
  const x={id:i,name:s('name'),color:s('color'),material:s('material'),weight:n('weight'),price:n('price'),min:s('min')?n('min'):null,...(previous?.adjustments?{adjustments:previous.adjustments}:{})};
@@ -388,11 +468,11 @@ try{
   const p=W.find(next.products,id);if(!p)throw Error('محصول پیدا نشد.');
   if(photo===undefined)delete p.photo;else p.photo=photo;
  }
- if(kind==='product'){if(!s('name'))throw Error('نام محصول را وارد کن.');if(!W.find(next.spools,s('spool')))throw Error('قرقرهٔ مبنای قیمت را انتخاب کن.');const origin=fromModel?.sourceKey||W.find(next.products,i)?.modelSource;const previous=W.find(next.products,i);const p={id:i,pricePolicy:'custom',...(previous?.archived?{archived:true}:{}),...(photo!==undefined?{photo}:{}),...(origin?{modelSource:origin}:{}),name:s('name'),description:s('description'),spool:s('spool'),level:s('level'),grams:n('grams'),hours:n('hours'),extra:n('extra'),retail:n('retail'),wholesale:n('wholesale'),opening:n('opening'),channels:W.shops.map((_,i)=>i).filter(i=>f.has('c'+i))};if(W.onhand(next,p)<0)throw Error('این اصلاح موجودی آماده را منفی می‌کند.');up('products',p);}
+ if(kind==='product'){if(!s('name'))throw Error('نام محصول را وارد کن.');if(!W.find(next.spools,s('spool')))throw Error('قرقرهٔ مبنای قیمت را انتخاب کن.');const origin=fromModel?.sourceKey||W.find(next.products,i)?.modelSource;const previous=W.find(next.products,i);const p={id:i,pricePolicy:'custom',...(previous?.archived?{archived:true}:{}),...(previous?.stockAdjustments?{stockAdjustments:previous.stockAdjustments}:{}),...(photo!==undefined?{photo}:{}),...(origin?{modelSource:origin}:{}),name:s('name'),description:s('description'),spool:s('spool'),level:s('level'),grams:n('grams'),hours:n('hours'),extra:n('extra'),retail:n('retail'),wholesale:n('wholesale'),opening:n('opening'),channels:W.shops.map((_,i)=>i).filter(i=>f.has('c'+i))};if(W.onhand(next,p)<0)throw Error('این اصلاح موجودی آماده را منفی می‌کند.');up('products',p);}
  if(kind==='print')W.print(next,{id:i,date:s('date'),result:s('result'),product:s('product'),spool:s('spool'),qty:n('qty'),grams:n('grams'),hours:n('hours'),extra:n('extra'),file:s('file'),note:s('note')});
  if(kind==='order'){if(!s('customer'))throw Error('نام مشتری را وارد کن.');W.order(next,{id:i,customer:s('customer'),date:s('date'),product:s('product'),type:s('type'),status:s('status'),qty:n('qty'),unit:n('unit'),extra:n('extra'),note:s('note')});}
  if(kind==='service'){if(!s('printer'))throw Error('نام پرینتر را وارد کن.');up('service',{id:i,printer:s('printer'),date:s('date'),kind:s('kind'),cost:n('cost'),next:s('next'),note:s('note')});}
- if(kind==='shop')next.shops[activeShop]={price:s('price'),stock:f.has('stock')};
+ if(kind==='shop')next.shops[activeShop]={price:s('price'),stock:f.has('stock'),showColors:f.has('showColors')};
  if(kind==='prefs'){next.rate=n('rate');next.min=n('min');const step=n('priceRound');if(!W.priceSteps.includes(step))throw Error('مضرب گرد کردن معتبر نیست.');next.priceRound=step;}
  persist(next);dlg.close();render();
  if(kind==='product-archive'){tell('محصول به بایگانی رفت.');return;}
@@ -441,13 +521,14 @@ app.addEventListener('click',e=>{
  if(k==='backup'){if(storageIssue){tell(storageIssue);return}const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='laye-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);tell('بکاپ آماده شد.');return}
  if(k==='restore'){$('#backup-in').click();return}
  if(k==='models-import'){$('#models-in').click();return}
+ if(k==='inventory-view'){invFilter=v;render();$('[data-action="inventory-view:'+v+'"]')?.focus();return}
  if(k==='product-list'){productView=v;render();app.querySelector('[data-action="product-list:'+v+'"]')?.focus();return}
  if(k==='model-group'){modelGroup=v;render();return}
  if(k==='model-new'){const m=(data.models||[]).find(x=>x.sourceKey===v);if(m)open('product',null,m);return}
  open(k,v);
 });
 app.addEventListener('submit',e=>{if(!e.target.matches('[data-sync-login]'))return;e.preventDefault();const f=e.target;const pass=f.elements.secret.value;f.elements.secret.value='';sync.signIn(f.elements.email.value,pass,!!f.elements.keep?.checked);});
-app.addEventListener('input',e=>{if(e.target.id==='product-search'){productQuery=e.target.value;$('#product-results').innerHTML=productCards();}else if(e.target.id==='model-search'){modelQuery=e.target.value;$('#model-results').innerHTML=modelCards();}});
+app.addEventListener('input',e=>{if(e.target.id==='inventory-search'){invQuery=e.target.value;$('#inventory-results').innerHTML=inventoryRows();}else if(e.target.id==='product-search'){productQuery=e.target.value;$('#product-results').innerHTML=productCards();}else if(e.target.id==='model-search'){modelQuery=e.target.value;$('#model-results').innerHTML=modelCards();}});
 app.addEventListener('change',async e=>{if(e.target.id==='models-in'){
  const f=e.target.files[0];e.target.value='';if(!f)return;
  try{await importModelFile(f);}catch(err){tell('ورود مدل انجام نشد: '+err.message)}return;

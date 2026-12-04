@@ -107,3 +107,48 @@ console.log('PASS: 180 g spool count, unchanged cost basis, audit history, resto
  }
  console.log('PASS: archive/restore, retained print/orders/stock, filtered storefront, photo backup guards');
 }
+
+{
+ const d=W.fresh(), date='2026-12-04';
+ const p=W.stockProduct(d,'stock-01','گلدان');
+ W.stockMovement(d,p.id,'add',6,date,'چاپ‌های قبلی');
+ A.equal(W.onhand(d,p),6);
+ A.equal(d.prints.length,0);
+ A.equal(d.orders.length,0);
+ A.equal(W.readyProducts(d).length,0);
+ A.equal(W.stats(d).inventory,0);
+ A.equal(W.snapshot(d,0).items.length,0);
+ A.equal(W.restore(JSON.stringify(d)).products[0].stockAdjustments[0].delta,6);
+ A.throws(()=>W.stockProduct(d,'x','  گلدان  '),/قبلاً/);
+ A.throws(()=>W.stockMovement(d,p.id,'add',0,date),/صحیح/);
+ A.throws(()=>W.stockMovement(d,p.id,'count',2.5,date),/صحیح/);
+ d.spools.push({id:'s',name:'PLA',color:'سفید',material:'PLA',weight:1000,price:2000});
+ delete p.stockOnly;Object.assign(p,{spool:'s',grams:5,hours:.1,channels:[0]});
+ W.order(d,{id:'o',product:p.id,customer:'تست',date,type:'retail',qty:2,unit:5000,extra:0,status:'ready',note:''});
+ A.equal(W.avail(d,p),4);
+ W.stockMovement(d,p.id,'count',1,date);
+ A.equal(W.onhand(d,p),1);
+ A.equal(W.reserved(d,p),2);
+ A.equal(W.avail(d,p),-1);
+ A.equal(W.snapshot(d,0).items[0].available,false);
+ A.equal(W.remaining(d,d.spools[0]),1000);
+ A.equal(W.stockMovement(d,p.id,'count',1,date),null);
+ W.print(d,{id:'pr',date,spool:'s',product:p.id,qty:1,grams:5,hours:.1,extra:0,result:'good',file:'',note:''});
+ A.equal(W.onhand(d,p),2);
+ A.equal(W.remaining(d,d.spools[0]),995);
+ A.equal(W.restore(JSON.stringify(d)).products[0].stockAdjustments.length,2);
+ console.log('PASS: historical stock, warehouse-only items, recount and reservation, correct filament handling, backup');
+}
+
+{
+ const d=W.fresh();
+ d.spools.push(...[
+  ['a','PLA','سفید',100],['b','pla','سفید',100],['c','PLA','مشکی',80],
+  ['d','PLA','آبی',9],['e','PETG','قرمز',100],['f','تأیید نشده','سبز دریایی',100],['g','PLA+','طلایی',100]
+ ].map(([id,material,color,weight])=>({id,material,color,weight,price:2000,name:'قرقره'})));
+ A.deepEqual(W.productionColors(d,{spool:'a',grams:10}),['سفید','مشکی']);
+ A.deepEqual(W.productionColors(d,{spool:'f',grams:10}),[]);
+ A.deepEqual(W.productionColors(d,{spool:'g',grams:10}),['طلایی']);
+ A.deepEqual(W.productionColors(d,{spool:'a',grams:0}),[]);
+ console.log('PASS: selectable colors require verified matching material, enough filament, and no duplicates');
+}

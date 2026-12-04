@@ -53,3 +53,16 @@ const ok = value=>({ok:true,status:200,json:async()=>value});
  assert.deepEqual(C.select(hidden,{sort:'asc'}).map(x=>x.id),[0,1]);
  console.log('PASS: redesigned catalog normalizes Persian search and only uses visible price and stock data');
 }
+
+{
+ const original={v:1,title:'ویترین',items:[{name:'اول',description:'توضیح'},{name:'دوم',description:''},{name:'سوم',description:''}]};
+ const rows=[{colors:['سفید','مشکی','سفید']},{colors:[]},{colors:['سفید','مشکی']}];
+ const side=S.colorFragment(rows);
+ assert.match(side,/^[a-zA-Z0-9_-]+$/);
+ assert.deepEqual(S.attachColors(original,side).items.map(x=>x.colors),[['سفید','مشکی'],[],['سفید','مشکی']]);
+ assert.equal(S.attachColors(original,'bad+payload'),original);
+ assert.equal(S.attachColors({...original,items:[]},side).items.length,0);
+ assert.equal(S.colorFragment([{colors:[]}]),'');
+ assert.equal(S.clean({...original,items:[{name:'نمونه',colors:['قرمز']}]}).items[0].colors,undefined);
+ console.log('PASS: color metadata is compact, optional, and cannot alter the backend snapshot');
+}

@@ -13,6 +13,7 @@
   const items=Array.isArray(raw?.items)?raw.items:[];
   return {title:String(raw?.title||'ویترین لایه'),items:items.map((x,id)=>{
    const item={id,name:String(x?.name||''),description:String(x?.description||''),thumb:root.LayeStorefront?.safeThumb(x?.thumb)||''};
+   item.colors=root.LayeStorefront?.safeColors(x?.colors)||[];
    if(Number.isFinite(x?.price)&&x.price>=0)item.price=x.price;
    if(typeof x?.available==='boolean')item.available=x.available;
    return item;
@@ -28,12 +29,16 @@
  const photo=(x,lazy=true)=>x.thumb?'<img '+(lazy?'loading="lazy" decoding="async" ':'')+'src="'+esc(x.thumb)+'" alt="'+esc(x.name)+'">':'<div class="ly-no-photo">'+layers+'<span>تصویر ثبت نشده</span></div>';
  const price=x=>typeof x.price==='number'?'<p class="ly-price"><bdi>'+n(x.price)+'</bdi><span>تومان</span></p>':'';
  const availability=x=>typeof x.available==='boolean'?'<span class="ly-stock'+(x.available?' is-ready':'')+'">'+(x.available?'موجود':'ناموجود')+'</span>':'';
+ const colors=x=>x.colors.length?'<div class="ly-colors"><strong>رنگ‌های قابل سفارش</strong><ul>'+x.colors.map(label=>{
+   const hex=root.SpoolRender?.colorFor(label);
+   return '<li>'+(hex?.known&&/^#[a-f0-9]{6}$/.test(hex.hex)?'<i aria-hidden="true" style="--swatch:'+hex.hex+'"></i>':'')+esc(label)+'</li>';
+  }).join('')+'</ul></div>':'';
  const detailsButton=(id,cls,label)=>'<button type="button" class="'+cls+'" data-ly-details="'+id+'" aria-label="'+esc(label)+'">';
  function product(x){
   const details='جزئیات '+x.name;
   return '<article class="ly-card">'+detailsButton(x.id,'ly-media',details)+photo(x)+availability(x)+'</button>'+
    '<div class="ly-card-body"><h3>'+esc(x.name)+'</h3>'+price(x)+(x.description?'<p class="ly-desc">'+esc(x.description)+'</p>':'')+
-   detailsButton(x.id,'ly-detail-btn',details)+'<span>مشاهدهٔ محصول</span>'+arrow+'</button></div></article>';
+   colors(x)+detailsButton(x.id,'ly-detail-btn',details)+'<span>مشاهدهٔ محصول</span>'+arrow+'</button></div></article>';
  }
  function intro(snapshot,preview){
   const titleTag=preview?'h3':'h1';
@@ -80,7 +85,7 @@
    if(!target.hasAttribute('data-ly-details'))return;
    const item=items[Number(target.dataset.lyDetails)];if(!item)return;
    dialog.querySelector('[data-ly-detail]').innerHTML='<div class="ly-detail-top"><p class="ly-kicker">جزئیات محصول</p><button type="button" data-ly-close aria-label="بستن" autofocus>×</button></div>'+
-    '<div class="ly-detail-media">'+photo(item,false)+'</div><div class="ly-detail-copy"><h2>'+esc(item.name)+'</h2>'+availability(item)+price(item)+(item.description?'<p>'+esc(item.description)+'</p>':'')+'</div>';
+    '<div class="ly-detail-media">'+photo(item,false)+'</div><div class="ly-detail-copy"><h2>'+esc(item.name)+'</h2>'+availability(item)+price(item)+colors(item)+(item.description?'<p>'+esc(item.description)+'</p>':'')+'</div>';
    dialog.showModal();
   });
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});

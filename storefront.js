@@ -24,6 +24,41 @@
     return typeof value === 'string' ? Array.from(value.trim()).slice(0,max).join('') : '';
   }
 
+  function safeColors(value){
+    if(!Array.isArray(value))return [];
+    return [...new Set(value.filter(x=>typeof x==='string'&&x.trim().length>0&&x.trim().length<=36&&!/[\u0000-\u001f]/.test(x)).map(x=>x.trim()))].slice(0,12);
+  }
+  // The backend store continues accepting the original snapshot schema. Color options
+  // are a compact, optional presentation add-on in the same link, with no private IDs.
+  function colorFragment(items){
+    const labels=[],sets=[],refs=[];
+    for(const item of items){
+      const ids=safeColors(item?.colors).map(label=>{
+        if(!labels.includes(label))labels.push(label);
+        return labels.indexOf(label);
+      }).sort((a,b)=>a-b);
+      const key=ids.join(',');
+      if(!sets.some(set=>set.join(',')===key))sets.push(ids);
+      refs.push(sets.findIndex(set=>set.join(',')===key));
+    }
+    if(!labels.length)return '';
+    const packed=btoa(Array.from(new TextEncoder().encode(JSON.stringify([labels,sets,refs])),c=>String.fromCharCode(c)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    if(packed.length>18000)throw Error('تعداد رنگ‌ها برای یک لینک زیاد است؛ ویترین را به گروه‌های کوچک‌تر تقسیم کن.');
+    return packed;
+  }
+  function attachColors(snapshot,packed){
+    if(!snapshot||typeof packed!=='string'||packed.length>18000||!/^[A-Za-z0-9_-]+$/.test(packed))return snapshot;
+    try{
+      const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(packed.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+      if(!Array.isArray(data)||data.length!==3)return snapshot;
+      const [labels,sets,refs]=data;
+      if(!Array.isArray(labels)||!Array.isArray(sets)||!Array.isArray(refs)||labels.length>1200||sets.length>100||refs.length!==snapshot.items.length||
+        !refs.every(x=>Number.isSafeInteger(x)&&x>=0&&x<sets.length))return snapshot;
+      if(!sets.every(a=>Array.isArray(a)&&a.length<=12&&a.every(i=>Number.isSafeInteger(i)&&i>=0&&i<labels.length)))return snapshot;
+      return {...snapshot,items:snapshot.items.map((item,i)=>({...item,colors:safeColors(sets[refs[i]].map(j=>labels[j]))}))};
+    }catch{return snapshot;}
+  }
+
   function clean(snapshot) {
     if (!snapshot || snapshot.v !== 1 || !Array.isArray(snapshot.items)) {
       throw Error('اطلاعات ویترین معتبر نیست.');
@@ -85,5 +120,5 @@
     return (await res.json())===true;
   }
 
-  root.LayeStorefront=Object.freeze({safeThumb,clean,isToken,create,read,revoke,expiresInDays});
+  root.LayeStorefront=Object.freeze({safeThumb,safeColors,colorFragment,attachColors,clean,isToken,create,read,revoke,expiresInDays});
 })(typeof window==='undefined' ? globalThis : window);
