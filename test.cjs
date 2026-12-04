@@ -9,6 +9,11 @@ const legacy={...p,id:'catalog-model-abcdef',modelSource:'model-abcdef',wholesal
 A.deepEqual(W.quote(d,legacy),{cost:120000,retail:360000,wholesale:180000});
 A.deepEqual(W.quote(d,{...legacy,pricePolicy:'custom'}),{cost:120000,retail:180000,wholesale:156000});
 A.deepEqual(W.quote(d,{...legacy,wholesale:45}),{cost:120000,retail:180000,wholesale:174000});
+const rounded={...W.fresh(),spools:[{...s,price:100000}],rate:0};
+const roundProduct={...p,grams:491,hours:0,extra:0,...W.defaultMarkup};
+A.deepEqual(W.quote(rounded,roundProduct),{cost:49100,retail:148000,wholesale:74000});
+A.deepEqual(W.quote({...rounded,priceRound:5000},roundProduct),{cost:49100,retail:150000,wholesale:75000});
+A.equal(W.quote(rounded,{...roundProduct,grams:500}).retail,150000);
 const make=(id,result,grams,qty)=>({id,result,grams,qty,product:p.id,spool:s.id,hours:2,extra:10000,date:'2026-12-04',file:'part.3mf',note:'نازل ۰٫۴'});
 W.print(d,make('p1','good',100,2)); W.print(d,make('p2','bad',750,0));
 A.equal(W.remaining(d,s),150); A.equal(W.onhand(d,p),2);

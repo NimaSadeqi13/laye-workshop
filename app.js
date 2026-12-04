@@ -139,12 +139,12 @@ const sync=createLayeSync({
   raw:()=>localStorage.getItem(key) || JSON.stringify(W.fresh()),
   validate:payload=>{const x=W.restore(JSON.stringify(payload));if(x.models)x.models=x.models.map(ModelShelf.check);return x;},
   apply:payload=>{persist(payload);render();},
-  empty:x=>['spools','models','products','prints','orders','service'].every(k=>!x[k]?.length)&&x.rate===5000&&x.min===150&&x.shops.every(s=>s.price==='retail'&&s.stock===true),
+  empty:x=>['spools','models','products','prints','orders','service'].every(k=>!x[k]?.length)&&x.rate===5000&&x.min===150&&W.priceStep(x)===1000&&x.shops.every(s=>s.price==='retail'&&s.stock===true),
   blocked:()=>!!storageIssue||dlg.open||document.activeElement?.id==='model-search',
   backup:exportCopy,repaint:updateSyncPanel
 });
 function settings(){return heading('تنظیمات و بکاپ','همگام‌سازی خصوصی، تنظیمات هزینه و بکاپ دستی.')+
-grid('<article id="sync-panel" class="card"></article>'+(window.LayePrintFiles?'<article id="print-files-panel" class="card"></article>':'')+card('<h3>هزینه‌ها و هشدار</h3><p>پیش‌فرض قیمت: عمده ۱٫۵ برابر و تک ۳ برابر هزینهٔ ساخت.</p><p>نرخ ساعت پرینت: '+M(data.rate)+'</p><p>آستانهٔ پیش‌فرض: '+N(data.min)+' گرم</p>'+b('prefs','ویرایش تنظیمات'))+
+grid('<article id="sync-panel" class="card"></article>'+(window.LayePrintFiles?'<article id="print-files-panel" class="card"></article>':'')+card('<h3>هزینه‌ها و هشدار</h3><p>پیش‌فرض قیمت: عمده ۱٫۵ برابر و تک ۳ برابر هزینهٔ ساخت.</p><p>گرد کردن قیمت فروش: رو به بالا، به مضرب '+M(W.priceStep(data))+'</p><p>نرخ ساعت پرینت: '+M(data.rate)+'</p><p>آستانهٔ پیش‌فرض: '+N(data.min)+' گرم</p>'+b('prefs','ویرایش تنظیمات'))+
 card('<h3>پشتیبان‌گیری</h3><p class="muted">برای انتقال بین دستگاه‌ها از بکاپ استفاده کن. فایل بکاپ شامل داده‌های خصوصی کارگاه است.</p><div class="tools">'+b('backup','دانلود بکاپ JSON','primary')+b('restore','بازیابی بکاپ')+'</div><input type="file" id="backup-in" accept=".json,application/json" hidden>'))}
 function render(){if(isCustomer()){publicView();return}
 const keepFiles=page==='settings'?$('#print-files-panel'):null;
@@ -178,7 +178,7 @@ function open(kind,id,fromModel){
  html=req('printer','نام پرینتر',p.printer)+date('date','تاریخ انجام',p.date)+opts('kind','نوع خدمت',[['سرویس دوره‌ای','سرویس دوره‌ای'],['تعمیر','تعمیر'],['تعویض قطعه','تعویض قطعه'],['کالیبراسیون','کالیبراسیون']],p.kind)+no('cost','هزینه (تومان)',p.cost,0,1)+date('next','موعد بعدی (اختیاری)',p.next,false)+area('note','کار انجام‌شده / قطعات',''+(p.note??''));}
  if(kind==='shop'){p=data.shops[activeShop];title='تنظیمات '+W.shops[activeShop];
  html=opts('price','نمایش قیمت',[['retail','تک'],['wholesale','عمده'],['hidden','مخفی']],p.price)+'<fieldset><legend>موجودی</legend>'+chk('stock','نمایش موجود / ناموجود',p.stock)+'</fieldset>';}
- if(kind==='prefs'){title='پیش‌فرض‌های کارگاه';html=no('rate','نرخ ساعتی برق و استهلاک (تومان)',data.rate,0,1)+no('min','آستانهٔ کمبود (گرم)',data.min);}
+ if(kind==='prefs'){title='پیش‌فرض‌های کارگاه';html=no('rate','نرخ ساعتی برق و استهلاک (تومان)',data.rate,0,1)+no('min','آستانهٔ کمبود (گرم)',data.min)+opts('priceRound','گرد کردن قیمت فروش به بالا',W.priceSteps.map(step=>[step,'مضرب '+M(step)]),W.priceStep(data),true);}
  if(kind==='share'){
   title='لینک '+W.shops[activeShop];const u=new URL(location.href);u.search='';
   const allowed=u.protocol==='https:'&&!['localhost','127.0.0.1','0.0.0.0','[::1]'].includes(u.hostname);
@@ -247,7 +247,7 @@ try{
  if(kind==='order'){if(!s('customer'))throw Error('نام مشتری را وارد کن.');W.order(next,{id:i,customer:s('customer'),date:s('date'),product:s('product'),type:s('type'),status:s('status'),qty:n('qty'),unit:n('unit'),extra:n('extra'),note:s('note')});}
  if(kind==='service'){if(!s('printer'))throw Error('نام پرینتر را وارد کن.');up('service',{id:i,printer:s('printer'),date:s('date'),kind:s('kind'),cost:n('cost'),next:s('next'),note:s('note')});}
  if(kind==='shop')next.shops[activeShop]={price:s('price'),stock:f.has('stock')};
- if(kind==='prefs'){next.rate=n('rate');next.min=n('min');}
+ if(kind==='prefs'){next.rate=n('rate');next.min=n('min');const step=n('priceRound');if(!W.priceSteps.includes(step))throw Error('مضرب گرد کردن معتبر نیست.');next.priceRound=step;}
  persist(next);dlg.close();render();
  if(kind==='print'){const sp=W.find(data.spools,s('spool'));tell(low(sp)?'پرینت ثبت شد؛ قرقره به آستانهٔ کمبود رسیده.':'پرینت ثبت شد.')}else tell('ذخیره شد.');
 }catch(err){$('#err').textContent=err.message;}
