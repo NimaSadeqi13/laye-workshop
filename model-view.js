@@ -24,7 +24,7 @@ function importedData(d,models){
  for(const m of models){
   const base=ModelShelf.spool(d,m);
   if(m.status==='candidate'||!m.grams||!base||products.some(p=>p.modelSource===m.sourceKey||p.name.trim()===m.name))continue;
-  products.push({id:'catalog-'+m.sourceKey,modelSource:m.sourceKey,name:m.name,description:'',level:'simple',spool:base.id,grams:m.grams,hours:m.seconds/3600,extra:0,retail:50,wholesale:30,opening:0,channels:[]});priced++;
+  products.push({id:'catalog-'+m.sourceKey,modelSource:m.sourceKey,name:m.name,description:'',level:'simple',spool:base.id,grams:m.grams,hours:m.seconds/3600,extra:0,...W.defaultMarkup,opening:0,channels:[]});priced++;
  }
  return {...result,priced,data:{...d,products,models:result.models}};
 }

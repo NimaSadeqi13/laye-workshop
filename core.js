@@ -1,6 +1,12 @@
 (function(root){
 const shops=['فروش تکی','خانواده','کارخونه','قطعات ماشینی (علی)'];
-const levels={simple:[30,50],medium:[35,55],fine:[40,60]};
+const defaultMarkup=Object.freeze({wholesale:50,retail:200});
+const levels={simple:[50,200],medium:[50,200],fine:[50,200]};
+function productMarkup(p){
+  // Update only unchanged legacy auto-import prices. Explicit product overrides stay editable.
+  if(p.pricePolicy!=='custom'&&typeof p.modelSource==='string'&&p.id==='catalog-'+p.modelSource&&p.wholesale===30&&p.retail===50)return defaultMarkup;
+  return {wholesale:p.wholesale,retail:p.retail};
+}
 const num=x=>Number(x)||0, rnd=x=>Math.round(x*1000)/1000;
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const fresh=()=>({version:1,spools:[],products:[],prints:[],orders:[],service:[],rate:5000,min:150,shops:shops.map(()=>({price:'retail',stock:true}))});
@@ -9,7 +15,7 @@ const sum=(a,f)=>a.reduce((n,x)=>n+f(x),0);
 const gram=s=>s?s.price/s.weight:0;
 const remaining=(d,s)=>rnd(s.weight-sum(d.prints.filter(p=>p.spool===s.id),p=>p.grams));
 const cost=(grams,hours,extra,g,r)=>grams*g+hours*r+extra;
-function quote(d,p){let c=cost(p.grams,p.hours,p.extra,gram(find(d.spools,p.spool)),d.rate);return {cost:c,wholesale:Math.round(c*(1+p.wholesale/100)),retail:Math.round(c*(1+p.retail/100))}}
+function quote(d,p){let c=cost(p.grams,p.hours,p.extra,gram(find(d.spools,p.spool)),d.rate);const q=productMarkup(p);return {cost:c,wholesale:Math.round(c*(1+q.wholesale/100)),retail:Math.round(c*(1+q.retail/100))}}
 const onhand=(d,p)=>p.opening+sum(d.prints.filter(x=>x.result==='good'&&x.product===p.id),x=>x.qty)-sum(d.orders.filter(x=>x.product===p.id&&x.status==='done'),x=>x.qty);
 const reserved=(d,p)=>sum(d.orders.filter(x=>x.product===p.id&&['confirmed','printing','ready'].includes(x.status)),x=>x.qty);
 const avail=(d,p)=>onhand(d,p)-reserved(d,p);
@@ -54,6 +60,6 @@ if(d.spools.some(x=>!strs(x,['name','color','material'])||!nums(x,['weight','pri
 ||d.orders.some(x=>!strs(x,['customer','date'])||!find(d.products,x.product)||!nums(x,['qty','unit','cost','extra'])||!Number.isInteger(x.qty)||x.qty<1||!['retail','wholesale'].includes(x.type)||!['new','confirmed','printing','ready','done','cancel'].includes(x.status))
 ||d.service.some(x=>!strs(x,['printer','date','kind','note','next'])||!nums(x,['cost'])))fail('داده‌های داخل بکاپ ناقص یا ناسازگارند.');
 return d;}
-const api={shops,levels,num,uid,fresh,find,sum,gram,remaining,cost,quote,onhand,reserved,avail,profit,print,order,stats,snapshot,encode,decode,restore};
+const api={shops,levels,defaultMarkup,productMarkup,num,uid,fresh,find,sum,gram,remaining,cost,quote,onhand,reserved,avail,profit,print,order,stats,snapshot,encode,decode,restore};
 if(typeof module!=='undefined')module.exports=api;else root.Workshop=api;
 })(globalThis);
