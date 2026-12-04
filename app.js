@@ -38,8 +38,16 @@ zone('هشدارها',s.low.length?grid(s.low.map(x=>card('<h3>'+E(x.name)+'</h3
 zone('خلاصهٔ تولید',row(card('<strong>'+N(s.waste)+' گرم ضایعات</strong><p class="muted">هزینهٔ ثبت‌شده: '+M(s.wasteCost)+'</p>')+b('go:prints','تاریخچهٔ تولید')))+
 zone('آخرین سفارش‌ها',orderTable([...data.orders].reverse().slice(0,5),false));
 }
-function spools(){return heading('انبار فیلامنت','وزن باقی‌مانده از تمام پرینت‌های سالم و خراب محاسبه می‌شود.',b('spool','ثبت خرید قرقره','primary'))+
-(data.spools.length?grid(data.spools.map(s=>{const n=W.remaining(data,s);return card(row('<h3>'+E(s.name)+'</h3>'+badge(low(s)?'رو به اتمام':s.material,low(s)))+'<p class="muted">'+E(s.material)+' · '+E(s.color)+' · حداقل '+N(s.min??data.min)+' گرم</p><label>موجودی: '+N(n)+' از '+N(s.weight)+' گرم<progress value="'+n+'" max="'+s.weight+'"></progress></label><p>'+M(s.price)+' <small>· '+N(W.gram(s))+' تومان / گرم</small></p>'+b('spool:'+s.id,'ویرایش قرقره'))}).join('')):box('هنوز قرقره‌ای اضافه نشده. از ثبت خرید شروع کن.'))}
+function spoolPicture(color,mat='',live=false){
+ const v=SpoolRender.colorFor(color);
+ return '<div class="spool-stage" style="--filament:'+v.hex+'"'+(live?' id="spool-preview"':'')+'>'+
+ '<span class="spool-scene-label"><i></i> پیش‌نمایش رنگ</span>'+SpoolRender.svg(color)+
+ '<div class="spool-scene-key"><span class="spool-swatch"></span><span>'+E(color||'رنگ را وارد کن')+'</span></div>'+
+ (mat?'<bdi class="spool-mat">'+E(mat)+'</bdi>':'')+'</div>';
+}
+function spools(){const total=W.stats(data);return heading('انبار فیلامنت','قرقره‌ها، رنگ‌ها و میزان باقی‌مانده در یک نگاه.',b('spool','ثبت خرید قرقره','primary'))+
+'<div class="inventory-meta"><span><strong>'+N(data.spools.length)+'</strong> قرقره</span><span><strong>'+N(total.grams)+'</strong> گرم باقی‌مانده</span>'+(total.low.length?'<span class="bad">'+N(total.low.length)+' قرقره رو به اتمام</span>':'')+'</div>'+
+(data.spools.length?'<div class="grid spool-grid">'+data.spools.map(s=>{const n=W.remaining(data,s);return '<article class="card spool-card">'+spoolPicture(s.color,s.material)+'<div class="spool-copy">'+row('<h3><bdi>'+E(s.name)+'</bdi></h3>'+badge(low(s)?'رو به اتمام':'در انبار',low(s)))+'<label>موجودی: '+N(n)+' از '+N(s.weight)+' گرم<progress value="'+n+'" max="'+s.weight+'"></progress></label><p class="muted spool-threshold">آستانهٔ کمبود: '+N(s.min??data.min)+' گرم</p>'+row('<div class="spool-cost"><strong>'+M(s.price)+'</strong><small>'+N(W.gram(s))+' تومان / گرم</small></div>'+b('spool:'+s.id,'ویرایش','quiet'))+'</div></article>'}).join('')+'</div>':box('هنوز قرقره‌ای اضافه نشده. از ثبت خرید شروع کن.'))}
 function products(){return heading('محصولات آماده','دستور ساخت، قیمت پیشنهادی و موجودی آماده یا رزروشده.',b('product','محصول جدید','primary'))+
 table(['محصول','آماده / رزرو','هزینهٔ ساخت','تک / عمده','عملیات'],data.products.map(p=>{const q=W.quote(data,p);return ['<strong>'+E(p.name)+'</strong><small>'+E(tier[p.level])+' · '+E(spoolName(p.spool))+'</small>',N(W.onhand(data,p))+' / '+N(W.reserved(data,p))+'<small>آزاد: '+N(Math.max(0,W.avail(data,p)))+'</small>',M(q.cost),M(q.retail)+'<small>'+M(q.wholesale)+'</small>',b('product:'+p.id,'ویرایش')]}),'ابتدا یک قرقره و سپس اولین محصول را بساز.')}
 function prints(){const s=W.stats(data);const f=rv().filter(x=>filter==='all'||x.result===filter);return heading('ثبت تولید','پرینت سالم به انبار می‌رود؛ ضایعات تنها از فیلامنت کم می‌شود.',b('print','ثبت پرینت','primary'))+
@@ -61,7 +69,7 @@ grid(card('<h3>هزینه‌ها و هشدار</h3><p>نرخ ساعت پرینت
 card('<h3>پشتیبان‌گیری</h3><p class="muted">برای انتقال بین دستگاه‌ها از بکاپ استفاده کن. فایل بکاپ شامل داده‌های خصوصی کارگاه است.</p><div class="tools">'+b('backup','دانلود بکاپ JSON','primary')+b('restore','بازیابی بکاپ')+'</div><input type="file" id="backup-in" accept=".json,application/json" hidden>'))}
 function render(){if(location.hash.startsWith('#v=')){publicView();return}
 data??=load();let v={home,spools,products,prints,orders,shops,service,settings};
-app.innerHTML='<div class="shell"><aside class="rail">'+brand()+'<nav aria-label="بخش‌ها">'+nav.map(([k,i,t])=>'<button type="button" data-action="go:'+k+'" aria-current="'+(k===page)+'"><span aria-hidden="true" class="icon">'+i+'</span>'+t+'</button>').join('')+'</nav><p class="local">◉ ذخیره‌سازی روی این مرورگر</p></aside><main id="main">'+(storageIssue?'<p class="notice bad">'+E(storageIssue)+'</p>':'')+v[page]()+'</main></div>'}
+app.innerHTML='<div class="shell"><aside class="rail">'+brand()+'<nav aria-label="بخش‌ها">'+nav.map(([k,i,t])=>'<button type="button" data-action="go:'+k+'" aria-current="'+(k===page)+'"><span aria-hidden="true" class="icon">'+i+'</span><span class="nav-label">'+t+'</span></button>').join('')+'</nav><p class="local">◉ ذخیره‌سازی روی این مرورگر</p></aside><main id="main">'+(storageIssue?'<p class="notice bad">'+E(storageIssue)+'</p>':'')+v[page]()+'</main></div>'}
 const input=(name,label,val='',type='text',extra='',wide=false)=>'<label class="'+(wide?'wide':'')+'">'+E(label)+'<input name="'+E(name)+'" type="'+type+'" value="'+E(val)+'" '+extra+'></label>';
 const req=(n,l,v)=>input(n,l,v,'text','required maxlength="120"');
 const no=(n,l,v,min=0,step='any',required=true)=>input(n,l,v,'number','min="'+min+'" step="'+step+'" '+(required?'required':''));
@@ -78,7 +86,7 @@ function open(kind,id){
  const get=k=>W.find(data[k],id);
  if(kind==='spool'){p=get('spools')||{material:'PLA',weight:1000};title=id?'ویرایش قرقره':'ثبت خرید قرقره';
  html=req('name','نام / برند',p.name)+req('color','رنگ',p.color)+input('material','جنس فیلامنت',p.material,'text','required maxlength="32" list="materials"')+'<datalist id="materials">'+['PLA','PLA+','PETG','ABS','TPU','ASA','PA','PC'].map(x=>'<option value="'+x+'"></option>').join('')+'</datalist>'+
- no('weight','وزن اولیه (گرم)',p.weight,.001)+no('price','قیمت کل خرید (تومان)',p.price,0,1)+no('min','آستانهٔ این قرقره (اختیاری)',p.min,0,'any',false)+remember();}
+ no('weight','وزن اولیه (گرم)',p.weight,.001)+no('price','قیمت کل خرید (تومان)',p.price,0,1)+no('min','آستانهٔ این قرقره (اختیاری)',p.min,0,'any',false)+'<div class="wide spool-editor-preview">'+spoolPicture(p.color,p.material,true)+'</div>'+remember();}
  if(kind==='product'){if(!data.spools.length){go('spools');tell('اول یک قرقره ثبت کن.');return}p=get('products')||{level:'simple',wholesale:30,retail:50,opening:0,extra:0,channels:[]};title=id?'ویرایش محصول':'تعریف محصول';
  html=req('name','نام محصول',p.name)+opts('spool','قرقرهٔ مبنای قیمت',sOpts(),p.spool)+no('grams','وزن هر عدد با ساپورت (گرم)',p.grams,.001)+no('hours','ساعت پرینت هر عدد',p.hours)+no('extra','هزینهٔ جانبی هر عدد (تومان)',p.extra,0,1)+opts('level','پیچیدگی',Object.entries(tier),p.level)+no('wholesale','سود افزودهٔ عمده (%)',p.wholesale)+no('retail','سود افزودهٔ تک (%)',p.retail)+no('opening','موجودی اولیه (بدون ثبت پرینت)',p.opening,0,1)+area('description','توضیح قابل‌نمایش به مشتری (اختیاری)',p.description)+
  '<fieldset><legend>نمایش در ویترین‌ها</legend>'+W.shops.map((s,i)=>chk('c'+i,s,p.channels.includes(i))).join('')+'</fieldset>'+remember();}
@@ -101,7 +109,9 @@ function go(v){page=v;filter='all';render();window.scrollTo({top:0});document.qu
 function live(changed){const el=$('#live'),k=editor?.kind;if(!el)return;
 const sp=W.find(data.spools,value('spool')), pr=W.find(data.products,value('product'));
 const n=W.num;
-if(k==='spool')el.textContent='قیمت هر گرم: '+N(n(value('price'))/Math.max(.001,n(value('weight'))))+' تومان';
+if(k==='spool'){el.textContent='قیمت هر گرم: '+N(n(value('price'))/Math.max(.001,n(value('weight'))))+' تومان';
+ if(changed==='color'||changed==='material'){const view=$('#spool-preview');if(view)view.outerHTML=spoolPicture(value('color'),value('material'),true);}}
+
 if(k==='product'){if(changed==='level'){const [w,r]=W.levels[value('level')];form.elements.wholesale.value=w;form.elements.retail.value=r}
  let q=W.quote(data,{spool:value('spool'),grams:n(value('grams')),hours:n(value('hours')),extra:n(value('extra')),retail:n(value('retail')),wholesale:n(value('wholesale'))});
  el.textContent='هزینه: '+M(q.cost)+' · عمده: '+M(q.wholesale)+' · تک: '+M(q.retail);}

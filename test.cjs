@@ -25,3 +25,12 @@ d.service.push({id:'m',printer:'Centauri Carbon',date:'2026-12-04',kind:'تعم�
 A.deepEqual(W.restore(JSON.stringify(d)),d);
 A.throws(()=>W.restore(JSON.stringify({...d,version:99})));
 console.log('PASS: cost, repricing, stock, warnings, scrap, orders, margins, selective links, backup');
+const R=require('./render-spool.js');
+A.deepEqual(R.colorFor('سفید'),{hex:'#f0eee7',known:true});
+A.deepEqual(R.colorFor('سبز دریایی'),{hex:'#359c84',known:true});
+A.deepEqual(R.colorFor('سبز‌دریایی'),R.colorFor('سبز دریایی'));
+A.equal(R.colorFor('#2f5599').hex,'#2f5599');
+A.equal(R.colorFor('<script>alert(1)</script>').known,false);
+A.ok(!R.svg('<script>alert(1)</script>').includes('<script'));
+A.notEqual(R.svg('سفید').match(/id="[^"]+"/)[0],R.svg('سفید').match(/id="[^"]+"/)[0]);
+console.log('PASS: color matching, safe SVG, and unique rendering IDs');
