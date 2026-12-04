@@ -16,7 +16,18 @@ const fresh=()=>({version:1,spools:[],products:[],prints:[],orders:[],service:[]
 const find=(a,id)=>a.find(x=>x.id===id);
 const sum=(a,f)=>a.reduce((n,x)=>n+f(x),0);
 const gram=s=>s?s.price/s.weight:0;
-const remaining=(d,s)=>rnd(s.weight-sum(d.prints.filter(p=>p.spool===s.id),p=>p.grams));
+const remaining=(d,s)=>rnd(s.weight-sum(d.prints.filter(p=>p.spool===s.id),p=>p.grams)+sum(s.adjustments||[],x=>x.delta));
+function adjustSpool(d,id,measured,date,note=''){
+  const spool=find(d.spools,id);if(!spool)fail('قرقره پیدا نشد.');
+  if(typeof measured!=='number'||!Number.isFinite(measured)||measured<0||measured>spool.weight)fail('مانده نمی‌تواند منفی یا بیشتر از وزن اولیه باشد.');
+  const before=remaining(d,spool),after=rnd(measured),delta=rnd(after-before);
+  if(!delta)return null;
+  if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))fail('تاریخ ثبت معتبر نیست.');
+  if(typeof note!=='string'||note.length>200)fail('یادداشت باید حداکثر ۲۰۰ نویسه باشد.');
+  const event={id:uid(),date,before,after,delta,note};
+  spool.adjustments=[...(spool.adjustments||[]),event];
+  return event;
+}
 const cost=(grams,hours,extra,g,r)=>grams*g+hours*r+extra;
 function quote(d,p){let c=cost(p.grams,p.hours,p.extra,gram(find(d.spools,p.spool)),d.rate);const q=productMarkup(p),step=priceStep(d);return {cost:c,wholesale:ceilSale(c*(1+q.wholesale/100),step),retail:ceilSale(c*(1+q.retail/100),step)}}
 const onhand=(d,p)=>p.opening+sum(d.prints.filter(x=>x.result==='good'&&x.product===p.id),x=>x.qty)-sum(d.orders.filter(x=>x.product===p.id&&x.status==='done'),x=>x.qty);
@@ -56,13 +67,14 @@ function restore(raw){
 let d=JSON.parse(raw), arr=['spools','products','prints','orders','service'];
 const nums=(x,keys)=>keys.every(k=>typeof x[k]==='number'&&Number.isFinite(x[k])&&x[k]>=0);
 const strs=(x,keys)=>keys.every(k=>typeof x[k]==='string');
+const validAdjustments=a=>a===undefined||(Array.isArray(a)&&a.every(x=>x&&strs(x,['id','date','note'])&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&x.note.length<=200&&nums(x,['before','after'])&&Number.isFinite(x.delta)&&x.delta!==0&&rnd(x.after-x.before)===x.delta)&&new Set(a.map(x=>x.id)).size===a.length);
 if(!d||d.version!==1||!arr.every(k=>Array.isArray(d[k])&&d[k].every(x=>x&&typeof x.id==='string')&&new Set(d[k].map(x=>x.id)).size===d[k].length)||!nums(d,['rate','min'])||(d.priceRound!==undefined&&!priceSteps.includes(d.priceRound))||!Array.isArray(d.shops)||d.shops.length!==4||d.shops.some(s=>!s||!['retail','wholesale','hidden'].includes(s.price)||typeof s.stock!=='boolean'))fail('بکاپ معتبر نیست.');
-if(d.spools.some(x=>!strs(x,['name','color','material'])||!nums(x,['weight','price'])||x.weight<=0||(x.min!=null&&!nums(x,['min']))||remaining(d,x)<0)
+if(d.spools.some(x=>!strs(x,['name','color','material'])||!nums(x,['weight','price'])||x.weight<=0||(x.min!=null&&!nums(x,['min']))||!validAdjustments(x.adjustments)||remaining(d,x)<0||remaining(d,x)>rnd(x.weight))
 ||d.products.some(x=>!strs(x,['name','description'])||!find(d.spools,x.spool)||!Object.hasOwn(levels,x.level)||!Array.isArray(x.channels)||x.channels.some(i=>!Number.isInteger(i)||i<0||i>3)||!nums(x,['grams','hours','extra','retail','wholesale','opening'])||!Number.isInteger(x.opening)||onhand(d,x)<0)
 ||d.prints.some(x=>!strs(x,['date','file','note'])||!find(d.spools,x.spool)||!nums(x,['grams','hours','extra','qty','charge'])||x.grams<=0||!['good','bad'].includes(x.result)||(x.result==='good'&&(!find(d.products,x.product)||!Number.isInteger(x.qty)||x.qty<1))||(x.product&&!find(d.products,x.product)))
 ||d.orders.some(x=>!strs(x,['customer','date'])||!find(d.products,x.product)||!nums(x,['qty','unit','cost','extra'])||!Number.isInteger(x.qty)||x.qty<1||!['retail','wholesale'].includes(x.type)||!['new','confirmed','printing','ready','done','cancel'].includes(x.status))
 ||d.service.some(x=>!strs(x,['printer','date','kind','note','next'])||!nums(x,['cost'])))fail('داده‌های داخل بکاپ ناقص یا ناسازگارند.');
 return d;}
-const api={shops,levels,defaultMarkup,productMarkup,priceStep,priceSteps,num,uid,fresh,find,sum,gram,remaining,cost,quote,onhand,reserved,avail,profit,print,order,stats,snapshot,encode,decode,restore};
+const api={shops,levels,defaultMarkup,productMarkup,priceStep,priceSteps,num,uid,fresh,find,sum,gram,remaining,adjustSpool,cost,quote,onhand,reserved,avail,profit,print,order,stats,snapshot,encode,decode,restore};
 if(typeof module!=='undefined')module.exports=api;else root.Workshop=api;
 })(globalThis);

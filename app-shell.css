@@ -81,3 +81,12 @@
 }
 @media(max-width:370px){.app-mobile-brand .app-brand p{display:none}.app-sync{font-size:.72rem;padding-inline:.46rem}.work-counts span{font-size:.66rem}.metric-head{font-size:.76rem}}
 @media(display-mode:standalone){.rail-install,.app-menu-install{display:none!important}}
+
+.laye-app .spool-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.58rem}
+.laye-app .spool-actions button{min-height:44px}
+.spool-history{margin-top:.7rem;border-top:1px solid var(--line);padding:.5rem .1rem 0;color:var(--muted);font-size:.77rem}
+.spool-history summary{cursor:pointer;color:#c5ddfa;padding:.3rem 0}
+.spool-history ul{margin:.25rem 0;padding-inline-start:1.05rem}
+.spool-history li{padding:.2rem 0}
+.spool-history li strong{margin-inline-start:.5rem;color:var(--text)}
+.spool-history li small{display:block;overflow-wrap:anywhere}

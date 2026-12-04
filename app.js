@@ -117,9 +117,13 @@ function spoolPicture(color,mat='',live=false){
  '<div class="spool-scene-key"><span class="spool-swatch"></span><span>'+E(color||'رنگ را وارد کن')+'</span></div>'+
  (mat?'<bdi class="spool-mat">'+E(mat)+'</bdi>':'')+'</div>';
 }
+function spoolAdjustmentLog(s){
+ if(!s.adjustments?.length)return '';
+ return '<details class="spool-history"><summary>سوابق اصلاح مانده ('+N(s.adjustments.length)+')</summary><ul>'+[...s.adjustments].reverse().map(x=>'<li><span>'+dt(x.date)+'</span><strong>'+N(x.before)+' ← '+N(x.after)+' گرم</strong>'+(x.note?'<small>'+E(x.note)+'</small>':'')+'</li>').join('')+'</ul></details>';
+}
 function spools(){const total=W.stats(data);return heading('انبار فیلامنت','قرقره‌ها، رنگ‌ها و میزان باقی‌مانده در یک نگاه.',b('spool','ثبت خرید قرقره','primary'))+
 '<div class="inventory-meta"><span><strong>'+N(data.spools.length)+'</strong> قرقره</span><span><strong>'+N(total.grams)+'</strong> گرم باقی‌مانده</span>'+(total.low.length?'<span class="bad">'+N(total.low.length)+' قرقره رو به اتمام</span>':'')+'</div>'+
-(data.spools.length?'<div class="grid spool-grid">'+data.spools.map(s=>{const n=W.remaining(data,s);return '<article class="card spool-card">'+spoolPicture(s.color,s.material)+'<div class="spool-copy">'+row('<h3><bdi>'+E(s.name)+'</bdi></h3>'+badge(low(s)?'رو به اتمام':'در انبار',low(s)))+'<label>موجودی: '+N(n)+' از '+N(s.weight)+' گرم<progress value="'+n+'" max="'+s.weight+'"></progress></label><p class="muted spool-threshold">آستانهٔ کمبود: '+N(s.min??data.min)+' گرم</p>'+row('<div class="spool-cost"><strong>'+M(s.price)+'</strong><small>'+N(W.gram(s))+' تومان / گرم</small></div>'+b('spool:'+s.id,'ویرایش','quiet'))+'</div></article>'}).join('')+'</div>':box('هنوز قرقره‌ای اضافه نشده. از ثبت خرید شروع کن.'))}
+(data.spools.length?'<div class="grid spool-grid">'+data.spools.map(s=>{const n=W.remaining(data,s);return '<article class="card spool-card">'+spoolPicture(s.color,s.material)+'<div class="spool-copy">'+row('<h3><bdi>'+E(s.name)+'</bdi></h3>'+badge(low(s)?'رو به اتمام':'در انبار',low(s)))+'<label>موجودی: '+N(n)+' از '+N(s.weight)+' گرم<progress value="'+n+'" max="'+s.weight+'"></progress></label><p class="muted spool-threshold">آستانهٔ کمبود: '+N(s.min??data.min)+' گرم</p>'+row('<div class="spool-cost"><strong>'+M(s.price)+'</strong><small>'+N(W.gram(s))+' تومان / گرم</small></div>')+'<div class="tools spool-actions">'+b('spool-adjust:'+s.id,'ثبت مانده','primary')+b('spool:'+s.id,'ویرایش قرقره','quiet')+'</div>'+spoolAdjustmentLog(s)+'</div></article>'}).join('')+'</div>':box('هنوز قرقره‌ای اضافه نشده. از ثبت خرید شروع کن.'))}
 function products(){return heading('محصولات آماده','دستور ساخت، قیمت پیشنهادی و موجودی آماده یا رزروشده.',b('product','محصول جدید','primary'))+renderModelSection()+zone('محصولات آماده',table(['محصول','آماده / رزرو','هزینهٔ ساخت','تک / عمده','عملیات'],data.products.map(p=>{const q=W.quote(data,p);return ['<strong>'+E(p.name)+'</strong><small>'+E(tier[p.level])+' · '+E(spoolName(p.spool))+'</small>',N(W.onhand(data,p))+' / '+N(W.reserved(data,p))+'<small>آزاد: '+N(Math.max(0,W.avail(data,p)))+'</small>',M(q.cost),'<span class="owner-price"><small>تکی</small><strong>'+M(q.retail)+'</strong><small>عمده: '+M(q.wholesale)+'</small></span>',b('product:'+p.id,'ویرایش')]}),'ابتدا یک قرقره و سپس اولین محصول را بساز.'))}
 function prints(){const s=W.stats(data);const f=rv().filter(x=>filter==='all'||x.result===filter);return heading('ثبت تولید','پرینت سالم به انبار می‌رود؛ ضایعات تنها از فیلامنت کم می‌شود.',b('print','ثبت پرینت','primary'))+
 '<p class="notice">'+N(s.good)+' پرینت سالم · '+N(s.bad)+' پرینت خراب · '+N(s.waste)+' گرم ضایعات · هزینهٔ ضایعات '+M(s.wasteCost)+'</p>'+
@@ -202,6 +206,14 @@ const value=n=>form.elements.namedItem(n)?.value??'';
 function open(kind,id,fromModel){
  let p,html='',title='';
  const get=k=>W.find(data[k],id);
+ if(kind==='spool-adjust'){
+  p=get('spools');if(!p){tell('قرقره پیدا نشد.');return;}
+  title='ثبت ماندهٔ قرقره';
+  html='<p class="wide notice"><strong>'+E(p.name)+'</strong><br>وزن اولیه: '+N(p.weight)+' گرم · ماندهٔ ثبت‌شده: '+N(W.remaining(data,p))+' گرم</p>'+
+  input('measured','ماندهٔ واقعی بدون وزن قرقره (گرم)',W.remaining(data,p),'number','min="0" max="'+E(p.weight)+'" step="0.001" inputmode="decimal" required',true)+
+  input('adjustNote','یادداشت (اختیاری)','','text','maxlength="200" placeholder="مثلاً مصرف قبل از ثبت در لایه"',true)+
+  '<p class="muted wide">این کار فقط موجودی فیلامنت را اصلاح می‌کند؛ پرینت، ضایعات و قیمت خرید ثبت‌شده عوض نمی‌شوند.</p>'+remember();
+ }
  if(kind==='spool'){p=get('spools')||{material:'PLA',weight:1000};title=id?'ویرایش قرقره':'ثبت خرید قرقره';
  html=req('name','نام / برند',p.name)+req('color','رنگ',p.color)+input('material','جنس فیلامنت',p.material,'text','required maxlength="32" list="materials"')+'<datalist id="materials">'+['PLA','PLA+','PETG','ABS','TPU','ASA','PA','PC'].map(x=>'<option value="'+x+'"></option>').join('')+'</datalist>'+
  no('weight','وزن اولیه (گرم)',p.weight,.001)+no('price','قیمت کل خرید (تومان)',p.price,0,1)+no('min','آستانهٔ این قرقره (اختیاری)',p.min,0,'any',false)+'<div class="wide spool-editor-preview">'+spoolPicture(p.color,p.material,true)+'</div>'+remember();}
@@ -238,6 +250,11 @@ function go(v){page=v;filter='all';render();window.scrollTo({top:0});Array.from(
 function live(changed){const el=$('#live'),k=editor?.kind;if(!el)return;
 const sp=W.find(data.spools,value('spool')), pr=W.find(data.products,value('product'));
 const n=W.num;
+if(k==='spool-adjust'){
+ const s=W.find(data.spools,editor.id),raw=value('measured');if(!s||raw===''){el.textContent='ماندهٔ واقعی را وارد کن.';return;}
+ const diff=Math.round((Number(raw)-W.remaining(data,s))*1000)/1000;
+ el.textContent=diff?(diff<0?'کاهش موجودی: ':'افزایش موجودی: ')+N(Math.abs(diff))+' گرم':'مانده تغییری نمی‌کند.';
+}
 if(k==='spool'){el.textContent='قیمت هر گرم: '+N(n(value('price'))/Math.max(.001,n(value('weight'))))+' تومان';
  if(changed==='color'||changed==='material'){const view=$('#spool-preview');if(view)view.outerHTML=spoolPicture(value('color'),value('material'),true);}}
 
@@ -278,15 +295,17 @@ const f=new FormData(form), s=k=>trim(f.get(k)), n=k=>W.num(f.get(k)), next=stru
 const up=(k,x)=>{let pos=next[k].findIndex(a=>a.id===i);if(pos<0)next[k].push(x);else next[k][pos]=x};
 try{
  if(kind==='spool'){if(!s('name')||!s('color')||!s('material'))throw Error('نام، رنگ و جنس قرقره را وارد کن.');
- const x={id:i,name:s('name'),color:s('color'),material:s('material'),weight:n('weight'),price:n('price'),min:s('min')?n('min'):null};
- if(W.remaining(next,x)<0)throw Error('وزن اولیه نمی‌تواند کمتر از وزن مصرف‌شده باشد.');up('spools',x);}
+ const previous=W.find(next.spools,i);
+ const x={id:i,name:s('name'),color:s('color'),material:s('material'),weight:n('weight'),price:n('price'),min:s('min')?n('min'):null,...(previous?.adjustments?{adjustments:previous.adjustments}:{})};
+ if(W.remaining(next,x)<0||W.remaining(next,x)>Math.round(x.weight*1000)/1000)throw Error('وزن اولیه با مصرف و ماندهٔ ثبت‌شده سازگار نیست.');up('spools',x);}
+ if(kind==='spool-adjust'){if(!s('measured'))throw Error('ماندهٔ واقعی را وارد کن.');const adjusted=W.adjustSpool(next,id,Number(s('measured')),today(),s('adjustNote'));if(!adjusted){dlg.close();return;}}
  if(kind==='product'){if(!s('name'))throw Error('نام محصول را وارد کن.');if(!W.find(next.spools,s('spool')))throw Error('قرقرهٔ مبنای قیمت را انتخاب کن.');const origin=fromModel?.sourceKey||W.find(next.products,i)?.modelSource;const p={id:i,pricePolicy:'custom',...(origin?{modelSource:origin}:{}),name:s('name'),description:s('description'),spool:s('spool'),level:s('level'),grams:n('grams'),hours:n('hours'),extra:n('extra'),retail:n('retail'),wholesale:n('wholesale'),opening:n('opening'),channels:W.shops.map((_,i)=>i).filter(i=>f.has('c'+i))};if(W.onhand(next,p)<0)throw Error('این اصلاح موجودی آماده را منفی می‌کند.');up('products',p);}
  if(kind==='print')W.print(next,{id:i,date:s('date'),result:s('result'),product:s('product'),spool:s('spool'),qty:n('qty'),grams:n('grams'),hours:n('hours'),extra:n('extra'),file:s('file'),note:s('note')});
  if(kind==='order'){if(!s('customer'))throw Error('نام مشتری را وارد کن.');W.order(next,{id:i,customer:s('customer'),date:s('date'),product:s('product'),type:s('type'),status:s('status'),qty:n('qty'),unit:n('unit'),extra:n('extra'),note:s('note')});}
  if(kind==='service'){if(!s('printer'))throw Error('نام پرینتر را وارد کن.');up('service',{id:i,printer:s('printer'),date:s('date'),kind:s('kind'),cost:n('cost'),next:s('next'),note:s('note')});}
  if(kind==='shop')next.shops[activeShop]={price:s('price'),stock:f.has('stock')};
  if(kind==='prefs'){next.rate=n('rate');next.min=n('min');const step=n('priceRound');if(!W.priceSteps.includes(step))throw Error('مضرب گرد کردن معتبر نیست.');next.priceRound=step;}
- persist(next);dlg.close();render();
+ persist(next);dlg.close();render();if(kind==='spool-adjust')tell('ماندهٔ قرقره ثبت شد.');
  if(kind==='print'){const sp=W.find(data.spools,s('spool'));tell(low(sp)?'پرینت ثبت شد؛ قرقره به آستانهٔ کمبود رسیده.':'پرینت ثبت شد.')}else tell('ذخیره شد.');
 }catch(err){$('#err').textContent=err.message;}
 });
