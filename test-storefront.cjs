@@ -34,3 +34,22 @@ const ok = value=>({ok:true,status:200,json:async()=>value});
   assert.equal(await S.revoke(token,async(path,init)=>{assert.match(path,/\/laye_revoke_storefront$/);return ok(true);}),true);
   console.log('PASS: storefront field projection, image signatures, price/availability privacy, scoped link fetch and revoke');
 })().catch(err=>{console.error(err);process.exit(1);});
+
+{
+ const C=require('./catalog-view.js');
+ const rows=C.project({title:'فروش تکی',items:[
+  {name:'گلدان بافت‌دار',description:'توضیح',thumb,price:200,available:false,filename:'secret.gcode'},
+  {name:'استند',thumb:'https://elsewhere.test/track.png',price:100,available:true},
+ ]}).items;
+ assert.equal(rows[0].thumb,thumb);
+ assert.equal(rows[1].thumb,'');
+ assert.equal('filename' in rows[0],false);
+ assert.deepEqual(C.select(rows,{query:'گلدان بافت دار'}).map(x=>x.id),[0]);
+ assert.deepEqual(C.select(rows,{stock:true}).map(x=>x.id),[1]);
+ assert.deepEqual(C.select(rows,{sort:'asc'}).map(x=>x.id),[1,0]);
+ const hidden=C.project({items:[{name:'بدون قیمت'},{name:'قیمت دارد',price:100}]}).items;
+ assert.equal('available' in hidden[0],false);
+ assert.equal('price' in hidden[0],false);
+ assert.deepEqual(C.select(hidden,{sort:'asc'}).map(x=>x.id),[0,1]);
+ console.log('PASS: redesigned catalog normalizes Persian search and only uses visible price and stock data');
+}
