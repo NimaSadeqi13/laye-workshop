@@ -1,4 +1,3 @@
 'use strict';
-// A deployment sets only the public project URL and publishable key here.
-// Never put a secret/service-role key, an account password or workshop data here.
-window.LayeSyncConfig = Object.freeze({url:'',key:''});
+// Only Supabase's public client configuration belongs in this file.
+window.LayeSyncConfig = Object.freeze({url:'https://veuetkypvnrgqbkkrufw.supabase.co',key:'sb_publishable_qSlZthPoA4ZBggQTbwcVXw_ThICR77v'});
