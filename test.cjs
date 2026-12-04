@@ -41,9 +41,9 @@ A.equal(parsed[0].grams,12); A.equal(S.merge(d,parsed).created,1);A.equal(S.merg
 A.ok(S.quote(W,d,entry).retail>0);A.equal(S.quote(W,d,{...entry,material:'ABS'}),null);
 A.throws(()=>S.check({...entry,thumb:'data:image/svg+xml;base64,abc'}));
 A.throws(()=>S.check({...entry,files:['../sample.3mf']}));
-const vm=require('node:vm'),fs=require('node:fs'),ctx=vm.createContext({Window: class {},console, Intl, globalThis: {}, document:{querySelector:()=>({addEventListener:()=>{}})},window:{addEventListener:()=>{}},location:{hash:''},localStorage:{getItem:()=>null}});
-vm.runInContext('globalThis=this; let seeded;',ctx);
-for(const f of ['core.js','render-spool.js','model-shelf.js','model-view.js','app.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx);
+const vm=require('node:vm'),fs=require('node:fs'),ctx=vm.createContext({Window: class {},console, Intl, globalThis: {}, document:{querySelector:s=>s==='#sync-panel'?null:({addEventListener:()=>{}})},window:{addEventListener:()=>{}},location:{hash:''},localStorage:{getItem:()=>null}});
+vm.runInContext('globalThis=this; window=this; window.addEventListener=()=>{}; let seeded;',ctx);
+for(const f of ['core.js','render-spool.js','model-shelf.js','model-view.js','sync-config.js','sync.js','app.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx);
 vm.runInContext('go=function(){}; page="products";render()',ctx);
 A.ok(vm.runInContext('app.innerHTML.includes("مدل‌های کارگاه")',ctx));
 A.equal(vm.runInContext('Workshop.fresh().products.length',ctx),0);

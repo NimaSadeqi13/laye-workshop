@@ -10,7 +10,7 @@ const tier={simple:'ساده',medium:'متوسط',fine:'پیچیده / ظریف'
 let data,storageIssue='',page='home',filter='all',activeShop=0,editor,toastTime;
 const tell=(s)=>{$('#toast').textContent=s;clearTimeout(toastTime);toastTime=setTimeout(()=>$('#toast').textContent='',4700)};
 function load(){try{const s=localStorage.getItem(key);let d=s?W.restore(s):W.fresh(); if(d.models)d.models=d.models.map(ModelShelf.check); return d}catch{storageIssue='دادهٔ محلی قابل خواندن نیست. برای جلوگیری از بازنویسی، از بکاپ معتبر بازیابی کن.';return W.fresh()}}
-function persist(next,replace=false){if(storageIssue&&!replace)throw Error(storageIssue);W.restore(JSON.stringify(next));if(next.models)next.models=next.models.map(ModelShelf.check);try{localStorage.setItem(key,JSON.stringify(next));data=next;storageIssue=''}catch{throw Error('ذخیره انجام نشد. ظرفیت یا دسترسی ذخیره‌سازی مرورگر را بررسی کن.');}}
+function persist(next,replace=false){if(storageIssue&&!replace)throw Error(storageIssue);W.restore(JSON.stringify(next));if(next.models)next.models=next.models.map(ModelShelf.check);try{localStorage.setItem(key,JSON.stringify(next));data=next;storageIssue='';sync.changed()}catch{throw Error('ذخیره انجام نشد. ظرفیت یا دسترسی ذخیره‌سازی مرورگر را بررسی کن.');}}
 const b=(action,label,cls='',attrs='')=>'<button type="button" data-action="'+E(action)+'" class="'+E(cls)+'" '+attrs+'>'+E(label)+'</button>';
 const box=(s)=>'<div class="empty">'+E(s)+'</div>';
 const card=(s)=>'<article class="card">'+s+'</article>';
@@ -63,12 +63,43 @@ zone('پیش‌نمایش '+p.title,'<p class="notice">قیمت: '+({retail:'ت�
 zone('نمای کلی مدیر',table(['ویترین','محصول','قیمت','موجودی'],W.shops.map((s,i)=>[E(s),N(W.snapshot(data,i).items.length),({retail:'تک',wholesale:'عمده',hidden:'مخفی'}[data.shops[i].price]),data.shops[i].stock?'نمایش':'مخفی']),'—'))}
 function service(){return heading('سرویس پرینترها','سابقهٔ نگهداری، تعمیر و موعد سرویس بعدی.',b('service','ثبت سرویس','primary'))+
 table(['پرینتر','تاریخ / نوع','هزینه','یادداشت','سرویس بعدی','عملیات'],[...data.service].reverse().map(x=>[E(x.printer),dt(x.date)+'<small>'+E(x.kind)+'</small>',M(x.cost),'<span class="desc">'+E(x.note||'—')+'</span>',x.next?(x.next<=today()?'<span class="bad">'+dt(x.next)+'</span>':dt(x.next)):'—',b('service:'+x.id,'ویرایش')]),'هنوز سابقهٔ سرویسی ثبت نشده.')}
-function settings(){return heading('تنظیمات و بکاپ','داده‌های کارگاه فقط در همین مرورگر ذخیره می‌شوند.')+
-grid(card('<h3>هزینه‌ها و هشدار</h3><p>نرخ ساعت پرینت: '+M(data.rate)+'</p><p>آستانهٔ پیش‌فرض: '+N(data.min)+' گرم</p>'+b('prefs','ویرایش تنظیمات'))+
+function exportCopy(payload,label){
+  const u=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=u;a.download='laye-'+label+'-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+function updateSyncPanel(){
+  const target=$('#sync-panel');if(!target)return;
+  const s=sync.state();
+  const msg=s.busy?'در حال بررسی…':s.message;
+  const old=target.querySelector('[data-sync-login]');
+  if(sync.enabled&&!s.signedIn&&old){
+    old.querySelector('button').disabled=s.busy;
+    target.querySelector('[data-sync-status]').textContent=msg;return;
+  }
+  let content='';
+  if(!sync.enabled)content='<p class="muted">همگام‌سازی ابری هنوز به پایگاه داده وصل نیست. بکاپ محلی همچنان در دسترس است.</p>';
+  else if(!s.signedIn)content='<p class="muted">با حساب خصوصی کارگاه در هر دو دستگاه وارد شو.</p><form data-sync-login class="fields"><label>ایمیل<input type="email" name="email" autocomplete="username" required></label><label>رمز عبور<input type="password" name="secret" autocomplete="current-password" required></label><button class="primary" type="submit" '+(s.busy?'disabled':'')+'>ورود به حساب کارگاه</button></form>';
+  else{
+    const manual=['first','missing','conflict'].includes(s.mode);
+    content='<p class="muted">حساب خصوصی کارگاه متصل است. اطلاعات مشتری‌ها در گیت‌هاب منتشر نمی‌شود.</p><div class="tools">'+b('sync-now','بررسی نسخه‌ها','primary',s.busy?'disabled':'')+b('sync-out','خروج از حساب','quiet',s.busy?'disabled':'')+'</div>';
+    if(manual)content+='<div class="tools">'+b('sync-push','ارسال نسخهٔ این دستگاه','primary',s.busy?'disabled':'')+(s.mode==='conflict'?b('sync-pull','دریافت نسخهٔ ابری','',s.busy?'disabled':''):'')+'</div>';
+  }
+  target.innerHTML='<h3>همگام‌سازی خصوصی</h3>'+content+'<p class="muted" role="status" data-sync-status>'+E(msg)+'</p>';
+}
+const sync=createLayeSync({
+  raw:()=>localStorage.getItem(key) || JSON.stringify(W.fresh()),
+  validate:payload=>{const x=W.restore(JSON.stringify(payload));if(x.models)x.models=x.models.map(ModelShelf.check);return x;},
+  apply:payload=>{persist(payload);render();},
+  empty:x=>['spools','models','products','prints','orders','service'].every(k=>!x[k]?.length)&&x.rate===5000&&x.min===150&&x.shops.every(s=>s.price==='retail'&&s.stock===true),
+  blocked:()=>!!storageIssue||dlg.open||document.activeElement?.id==='model-search',
+  backup:exportCopy,repaint:updateSyncPanel
+});
+function settings(){return heading('تنظیمات و بکاپ','همگام‌سازی خصوصی، تنظیمات هزینه و بکاپ دستی.')+
+grid('<article id="sync-panel" class="card"></article>'+card('<h3>هزینه‌ها و هشدار</h3><p>نرخ ساعت پرینت: '+M(data.rate)+'</p><p>آستانهٔ پیش‌فرض: '+N(data.min)+' گرم</p>'+b('prefs','ویرایش تنظیمات'))+
 card('<h3>پشتیبان‌گیری</h3><p class="muted">برای انتقال بین دستگاه‌ها از بکاپ استفاده کن. فایل بکاپ شامل داده‌های خصوصی کارگاه است.</p><div class="tools">'+b('backup','دانلود بکاپ JSON','primary')+b('restore','بازیابی بکاپ')+'</div><input type="file" id="backup-in" accept=".json,application/json" hidden>'))}
 function render(){if(location.hash.startsWith('#v=')){publicView();return}
 data??=load();let v={home,spools,products,prints,orders,shops,service,settings};
-app.innerHTML='<div class="shell"><aside class="rail">'+brand()+'<nav aria-label="بخش‌ها">'+nav.map(([k,i,t])=>'<button type="button" data-action="go:'+k+'" aria-current="'+(k===page)+'"><span aria-hidden="true" class="icon">'+i+'</span><span class="nav-label">'+t+'</span></button>').join('')+'</nav><p class="local">◉ ذخیره‌سازی روی این مرورگر</p></aside><main id="main">'+(storageIssue?'<p class="notice bad">'+E(storageIssue)+'</p>':'')+v[page]()+'</main></div>'}
+app.innerHTML='<div class="shell"><aside class="rail">'+brand()+'<nav aria-label="بخش‌ها">'+nav.map(([k,i,t])=>'<button type="button" data-action="go:'+k+'" aria-current="'+(k===page)+'"><span aria-hidden="true" class="icon">'+i+'</span><span class="nav-label">'+t+'</span></button>').join('')+'</nav><p class="local">◉ نسخهٔ محلی این دستگاه</p></aside><main id="main">'+(storageIssue?'<p class="notice bad">'+E(storageIssue)+'</p>':'')+v[page]()+'</main></div>';updateSyncPanel();}
 const input=(name,label,val='',type='text',extra='',wide=false)=>'<label class="'+(wide?'wide':'')+'">'+E(label)+'<input name="'+E(name)+'" type="'+type+'" value="'+E(val)+'" '+extra+'></label>';
 const req=(n,l,v)=>input(n,l,v,'text','required maxlength="120"');
 const no=(n,l,v,min=0,step='any',required=true)=>input(n,l,v,'number','min="'+min+'" step="'+step+'" '+(required?'required':''));
@@ -149,6 +180,9 @@ $('#close').onclick=$('#cancel').onclick=()=>dlg.close();
 app.addEventListener('click',e=>{
  const bt=e.target.closest('[data-action]');if(!bt)return;
  const [k,v]=bt.dataset.action.split(':');
+ if(k==='sync-now'){sync.tick();return}
+ if(k==='sync-out'){sync.signOut();return}
+ if(k==='sync-push'||k==='sync-pull'){sync.choose(k==='sync-push'?'push':'pull');return}
  if(k==='go'){go(v);return}
  if(k==='filter'){filter=v;render();app.querySelector('[aria-pressed=true]')?.focus();return}
  if(k==='shop-tab'){activeShop=Number(v);render();app.querySelector('[aria-pressed=true]')?.focus();return}
@@ -159,6 +193,7 @@ app.addEventListener('click',e=>{
  if(k==='model-new'){const m=(data.models||[]).find(x=>x.sourceKey===v);if(m)open('product',null,m);return}
  open(k,v);
 });
+app.addEventListener('submit',e=>{if(!e.target.matches('[data-sync-login]'))return;e.preventDefault();const f=e.target;const pass=f.elements.secret.value;f.elements.secret.value='';sync.signIn(f.elements.email.value,pass);});
 app.addEventListener('input',e=>{if(e.target.id==='model-search'){modelQuery=e.target.value;$('#model-results').innerHTML=modelCards();}});
 app.addEventListener('change',async e=>{if(e.target.id==='models-in'){
  const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -170,3 +205,9 @@ app.addEventListener('change',async e=>{if(e.target.id==='models-in'){
 window.addEventListener('hashchange',render);
 window.addEventListener('storage',e=>{if(e.key===key&&!location.hash.startsWith('#v=')){data=load();if(dlg.open)dlg.close();render();tell('داده از تب دیگری به‌روزرسانی شد.');}});
 render();
+if(sync.enabled){
+  sync.tick();
+  setInterval(()=>{if(!document.hidden)sync.tick();},15000);
+  window.addEventListener('online',sync.tick);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync.tick();});
+}
