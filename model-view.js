@@ -1,12 +1,12 @@
 let modelGroup='all',modelQuery='';
 const timeShort=secs=>N(Math.floor(secs/3600))+' ساعت و '+N(Math.floor((secs%3600)/60))+' دقیقه';
 function modelCard(m){
- const q=ModelShelf.quote(W,data,m),p=data.products.find(p=>p.modelSource===m.sourceKey);
+ const p=data.products.find(p=>p.modelSource===m.sourceKey),q=p?W.quote(data,p):ModelShelf.quote(W,data,m);
  const img=m.thumb?'<img loading="lazy" src="'+E(m.thumb)+'" alt="پیش‌نمایش '+E(m.name)+'">':'<span class="model-placeholder" aria-hidden="true">◇</span><small>بدون تصویر منبع</small>';
  const method={'gcode-set':'مجموع فایل‌های چاپ','gcode-plate':'فایل چاپ','sliced-unit':'اسلایس پروژه','sliced-set':'اسلایس مجموعه','sliced-batch-unit':'میانگین هر عدد در چاپ دسته‌ای'};
  const stats=m.grams?'<p class="model-facts"><strong>'+N(m.grams)+' گرم</strong><span>'+timeShort(m.seconds)+'</span></p><small>'+method[m.measure]+'</small>':
  m.plates?.length?'<small>آمار صفحهٔ چاپ موجود است؛ مقدار هر محصول تأیید نشده.</small>':'<small>وزن و زمان معتبر هنوز موجود نیست.</small>';
- const costs=q?'<div class="model-quote"><small>پیشنهادی، بدون هزینهٔ جانبی</small><strong>تک: '+M(q.retail)+'</strong><span>عمده: '+M(q.wholesale)+' · ساخت: '+M(q.cost)+'</span></div>':
+ const costs=q?'<div class="model-quote">'+moneyTile('تکی',q.retail,'retail')+moneyTile('عمده',q.wholesale,'wholesale')+'<small class="model-cost">هزینهٔ ساخت: '+M(q.cost)+(p?'':' · بدون هزینهٔ جانبی')+'</small></div>':
  m.grams?'<small>نرخ قرقرهٔ '+E(m.material||'هم‌جنس')+' برای قیمت‌گذاری لازم است.</small>':'';
  return '<article class="card model-card"><div class="model-cover">'+img+'</div><div class="model-body">'+row(badge(ModelShelf.labels[m.group])+badge(p?'محصول تعریف شد':m.status==='candidate'?'تست تأیید نشده':'پیش‌نویس',!p))+'<h3>'+E(m.name)+'</h3>'+(m.material?'<small>جنس پروژه: <bdi>'+E(m.material)+'</bdi></small>':'')+stats+costs+
  '<details><summary>فایل‌ها و جزئیات</summary><ul>'+m.files.map(x=>'<li><bdi>'+E(x)+'</bdi></li>').join('')+'</ul>'+
@@ -23,7 +23,14 @@ function importedData(d,models){
  const result=ModelShelf.merge(d,models), products=[...d.products];let priced=0;
  for(const m of models){
   const base=ModelShelf.spool(d,m);
-  if(m.status==='candidate'||!m.grams||!base||products.some(p=>p.modelSource===m.sourceKey||p.name.trim()===m.name))continue;
+  const current=products.findIndex(p=>p.modelSource===m.sourceKey);
+  if(current>=0){
+    const p=products[current],old=d.models?.find(x=>x.sourceKey===m.sourceKey);
+    if(m.grams&&old?.grams===p.grams&&old.seconds/3600===p.hours&&m.material===old.material)
+      products[current]={...p,grams:m.grams,hours:m.seconds/3600};
+    continue;
+  }
+  if(m.status==='candidate'||!m.grams||!base||products.some(p=>p.name.trim()===m.name))continue;
   products.push({id:'catalog-'+m.sourceKey,modelSource:m.sourceKey,name:m.name,description:'',level:'simple',spool:base.id,grams:m.grams,hours:m.seconds/3600,extra:0,...W.defaultMarkup,opening:0,channels:[]});priced++;
  }
  return {...result,priced,data:{...d,products,models:result.models}};
