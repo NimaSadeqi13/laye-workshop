@@ -53,7 +53,7 @@ A.throws(()=>S.check({...entry,thumb:'data:image/svg+xml;base64,abc'}));
 A.throws(()=>S.check({...entry,files:['../sample.3mf']}));
 const vm=require('node:vm'),fs=require('node:fs'),ctx=vm.createContext({Window: class {},console, Intl, globalThis: {}, document:{querySelector:s=>['#sync-panel','#sync-badge','#print-files-panel'].includes(s)?null:({addEventListener:()=>{}})},window:{addEventListener:()=>{}},location:{hash:''},localStorage:{getItem:()=>null}});
 vm.runInContext('globalThis=this; window=this; window.addEventListener=()=>{}; let seeded;',ctx);
-ctx.setInterval=()=>0;ctx.document.addEventListener=()=>{};
+ctx.URLSearchParams=URLSearchParams;ctx.setInterval=()=>0;ctx.document.addEventListener=()=>{};
 for(const f of ['core.js','render-spool.js','model-shelf.js','model-view.js','sync-config.js','sync.js','app.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx);
 vm.runInContext('go=function(){}; page="products";render()',ctx);
 A.ok(vm.runInContext('app.innerHTML.includes("مدل‌های کارگاه")',ctx));

@@ -7,7 +7,9 @@ const today=()=>{let d=new Date();return [d.getFullYear(),('0'+(d.getMonth()+1))
 const nav=[['home','◈','داشبورد'],['spools','◉','فیلامنت'],['products','▣','محصولات'],['prints','▤','تولید'],['orders','☷','سفارش‌ها'],['shops','▥','ویترین‌ها'],['service','⚙','سرویس پرینتر'],['settings','⬇','تنظیمات و بکاپ']];
 const statuses={new:'ثبت اولیه',confirmed:'تأیید / رزرو',printing:'در حال تولید',ready:'آماده تحویل',done:'تکمیل‌شده',cancel:'لغوشده'};
 const tier={simple:'ساده',medium:'متوسط',fine:'پیچیده / ظریف'};
-let data,storageIssue='',page=location.search&&new URLSearchParams(location.search).get('sync')==='1'?'settings':'home',filter='all',activeShop=0,editor,toastTime;
+const entryParams=new URLSearchParams(location.search||'');
+const initialView=entryParams.get('sync')==='1'?'settings':nav.some(([key])=>key===entryParams.get('tab'))?entryParams.get('tab'):'home';
+let data,storageIssue='',page=initialView,filter='all',activeShop=0,editor,toastTime;
 const tell=(s)=>{$('#toast').textContent=s;clearTimeout(toastTime);toastTime=setTimeout(()=>$('#toast').textContent='',4700)};
 function load(){try{const s=localStorage.getItem(key);let d=s?W.restore(s):W.fresh(); if(d.models)d.models=d.models.map(ModelShelf.check); return d}catch{storageIssue='دادهٔ محلی قابل خواندن نیست. برای جلوگیری از بازنویسی، از بکاپ معتبر بازیابی کن.';return W.fresh()}}
 function persist(next,replace=false){if(storageIssue&&!replace)throw Error(storageIssue);W.restore(JSON.stringify(next));if(next.models)next.models=next.models.map(ModelShelf.check);try{localStorage.setItem(key,JSON.stringify(next));data=next;storageIssue='';sync.changed()}catch{throw Error('ذخیره انجام نشد. ظرفیت یا دسترسی ذخیره‌سازی مرورگر را بررسی کن.');}}
@@ -19,7 +21,40 @@ const zone=(label,s)=>'<section class="zone"><h2>'+E(label)+'</h2>'+s+'</section
 const row=(s)=>'<div class="row split">'+s+'</div>';
 const heading=(title,sub,actions='')=>'<header class="heading"><div><p class="eyebrow">مدیریت کارگاه</p><h1>'+E(title)+'</h1><p class="muted">'+E(sub)+'</p></div><div class="tools">'+actions+'</div></header>';
 const table=(headers,rows,empty)=>rows.length?'<div class="tbl" tabindex="0" aria-label="جدول قابل پیمایش"><table><thead><tr>'+headers.map(h=>'<th scope="col">'+E(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((c,i)=>'<td data-label="'+E(headers[i])+'">'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':box(empty);
-const brand=()=>'<div class="brand"><span class="mark" aria-hidden="true">≋</span><div><strong>لایه</strong><p>کارگاه پرینت سه‌بعدی</p></div></div>';
+const glyphs={
+ home:'<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>',
+ spools:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="m8 5 1.4 4.7m5.2 4.6L16 19m3-11-4.7 1.4M9.7 14.6 5 16"/>',
+ products:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
+ prints:'<path d="M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7zm9-3h1"/>',
+ orders:'<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M9 10h6m-6 4h6m-6 4h4"/>',
+ shops:'<path d="M4 9l2-5h12l2 5m-16 0c0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0M5 12v8h14v-8m-9 8v-6h4v6"/>',
+ service:'<path d="m14 6 4-2 2 2-2 4-4 1-7 8-3 1 1-3 8-7z"/>',
+ settings:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><circle cx="12" cy="12" r="3"/>',
+ more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+ install:'<path d="M12 3v11m-4-4 4 4 4-4M5 15v5h14v-5"/>',
+ close:'<path d="m6 6 12 12M18 6 6 18"/>'
+};
+const icon=k=>'<svg class="shell-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+glyphs[k]+'</svg>';
+const wordmark=()=>'<span class="mark app-mark" aria-hidden="true"><img src="icons/laye.svg" alt="" width="44" height="44"></span>';
+const brand=()=>'<div class="brand app-brand">'+wordmark()+'<div><strong>لایه</strong><p>مدیریت کارگاه پرینت سه‌بعدی</p></div></div>';
+const primaryMobile=['home','spools','products','orders'];
+const sections=[
+ ['کارگاه',['home','spools','products','prints','orders']],
+ ['مدیریت',['shops','service','settings']]
+];
+const navItem=(key,label='')=>{
+ const n=nav.find(x=>x[0]===key);
+ return '<button type="button" class="app-nav-item" data-action="go:'+key+'" aria-current="'+(key===page?'page':'false')+'">'+icon(key)+'<span>'+E(label||n[2])+'</span></button>';
+};
+function appFrame(content){
+ const mobile=primaryMobile.map(k=>navItem(k,k==='home'?'خانه':'')).join('');
+ const menu=sections.map(([title,keys])=>'<p class="nav-caption">'+title+'</p><div class="app-side-section">'+keys.map(k=>navItem(k)).join('')+'</div>').join('');
+ return '<div class="shell laye-app"><aside class="rail app-rail">'+brand()+
+ '<nav aria-label="ناوبری کارگاه">'+menu+'</nav><button type="button" class="rail-install" data-action="app-install">'+icon('install')+'<span>نصب لایه</span></button></aside>'+
+ '<div class="app-workspace"><header class="app-topbar"><div class="app-mobile-brand">'+brand()+'</div><p class="app-crumb"><span>فضای کار</span><span aria-hidden="true"> / </span><strong>'+E(nav.find(n=>n[0]===page)?.[2]||'داشبورد')+'</strong></p><button type="button" id="sync-badge" data-action="go:settings" class="quiet app-sync"></button></header>'+
+ '<main id="main">'+content+'</main></div>'+
+ '<nav class="app-dock" aria-label="دسترسی سریع">'+mobile+'<button type="button" class="app-nav-item" data-action="app-more" aria-haspopup="dialog" aria-current="'+(primaryMobile.includes(page)?'false':'page')+'">'+icon('more')+'<span>بیشتر</span></button></nav></div>';
+}
 const dt=x=>'<bdi>'+D(x)+'</bdi>', badge=(s,w=false)=>'<span class="badge '+(w?'warn':'')+'">'+E(s)+'</span>';
 const rv=()=>[...data.prints].reverse();
 const goodTitle=x=>x.result==='good'?'سالم':'خراب / ضایعات';
@@ -64,10 +99,13 @@ function publicView(){
 }
 function home(){
 const s=W.stats(data);
-const metric=(a,v,f)=>card('<div class="metric"><span class="muted">'+a+'</span><strong>'+v+'</strong><small>'+f+'</small></div>');
-return heading('داشبورد کارگاه','موجودی، سرعت تولید و فروش را یک‌جا دنبال کن.',b('print','ثبت پرینت','primary')+b('order','ثبت سفارش'))+
-'<section class="hero"><div><p class="eyebrow">نمای کلی امروز</p><h2>'+ (s.low.length?N(s.low.length)+' قرقره نزدیک به اتمام است':'کارگاه آمادهٔ ثبت تولید است')+'</h2><p class="muted">'+N(data.orders.filter(o=>!['done','cancel'].includes(o.status)).length)+' سفارش باز • '+N(data.products.length)+' محصول تعریف‌شده</p></div>'+b('go:spools','نمایش فیلامنت')+'</section>'+
-'<div class="grid metric-grid">'+metric('فیلامنت باقی‌مانده',N(s.grams)+' گرم',N(data.spools.length)+' قرقره')+metric('ارزش انبار آماده',M(s.inventory),'با هزینه جایگزینی امروز')+metric('نرخ سلامت تولید',s.rate===null?'—':N(s.rate)+'٪',N(s.good)+' سالم از '+N(s.good+s.bad)+' نوبت')+metric('سود سفارش‌های تکمیل‌شده',M(s.profit),'پس از هزینه ساخت و هزینهٔ سفارش')+'</div>'+
+const metric=(glyph,a,v,f)=>'<article class="card app-metric"><div class="metric-head">'+icon(glyph)+'<span>'+a+'</span></div><strong>'+v+'</strong><small>'+f+'</small></article>';
+const openOrders=data.orders.filter(o=>!['done','cancel'].includes(o.status)).length;
+const countModels=(data.models||[]).length;
+return '<section class="work-summary"><div class="work-copy"><p class="eyebrow">داشبورد کارگاه</p><h1>کارگاه لایه</h1><p class="muted">'+(s.low.length?N(s.low.length)+' قرقره نزدیک به اتمام است':'موجودی، تولید و سفارش‌ها در یک نگاه')+'</p>'+
+ '<div class="work-actions">'+b('print','ثبت پرینت','primary')+b('order','ثبت سفارش','quiet')+'</div></div>'+
+ '<div class="work-counts"><div><strong>'+N(countModels)+'</strong><span>مدل در کارگاه</span></div><div><strong>'+N(openOrders)+'</strong><span>سفارش باز</span></div><div><strong>'+N(data.spools.length)+'</strong><span>قرقره</span></div></div></section>'+
+ '<div class="grid metric-grid app-metrics">'+metric('spools','فیلامنت باقی‌مانده',N(s.grams)+' گرم',N(data.spools.length)+' قرقره در انبار')+metric('products','ارزش انبار آماده',M(s.inventory),'با هزینهٔ ساخت امروز')+metric('prints','نرخ سلامت تولید',s.rate===null?'—':N(s.rate)+'٪',N(s.good)+' سالم از '+N(s.good+s.bad)+' نوبت')+metric('orders','سود سفارش‌های تحویل‌شده',M(s.profit),'پس از هزینهٔ ساخت و سفارش')+'</div>'+
 zone('هشدارها',s.low.length?grid(s.low.map(x=>card('<h3>'+E(x.name)+'</h3><p class="bad">'+N(W.remaining(data,x))+' گرم باقی مانده</p>')).join('')):box('هشدار کمبود فیلامنت ثبت نشده.'))+
 zone('خلاصهٔ تولید',row(card('<strong>'+N(s.waste)+' گرم ضایعات</strong><p class="muted">هزینهٔ ثبت‌شده: '+M(s.wasteCost)+'</p>')+b('go:prints','تاریخچهٔ تولید')))+
 zone('آخرین سفارش‌ها',orderTable([...data.orders].reverse().slice(0,5),false));
@@ -149,7 +187,7 @@ card('<h3>پشتیبان‌گیری</h3><p class="muted">برای انتقال �
 function render(){if(isCustomer()){publicView();return}
 const keepFiles=page==='settings'?$('#print-files-panel'):null;
 data??=load();let v={home,spools,products,prints,orders,shops,service,settings};
-app.innerHTML='<div class="shell"><aside class="rail">'+brand()+'<nav aria-label="بخش‌ها">'+nav.map(([k,i,t])=>'<button type="button" data-action="go:'+k+'" aria-current="'+(k===page)+'"><span aria-hidden="true" class="icon">'+i+'</span><span class="nav-label">'+t+'</span></button>').join('')+'</nav></aside><main id="main"><div class="sync-ribbon"><button type="button" id="sync-badge" data-action="go:settings" class="quiet"></button></div>'+(storageIssue?'<p class="notice bad">'+E(storageIssue)+'</p>':'')+v[page]()+'</main></div>';if(keepFiles?.isConnected===false)$('#print-files-panel')?.replaceWith(keepFiles);updateSyncPanel();}
+app.innerHTML=appFrame((storageIssue?'<p class="notice bad">'+E(storageIssue)+'</p>':'')+v[page]());if(keepFiles?.isConnected===false)$('#print-files-panel')?.replaceWith(keepFiles);updateSyncPanel();}
 const input=(name,label,val='',type='text',extra='',wide=false)=>'<label class="'+(wide?'wide':'')+'">'+E(label)+'<input name="'+E(name)+'" type="'+type+'" value="'+E(val)+'" '+extra+'></label>';
 const req=(n,l,v)=>input(n,l,v,'text','required maxlength="120"');
 const no=(n,l,v,min=0,step='any',required=true)=>input(n,l,v,'number','min="'+min+'" step="'+step+'" '+(required?'required':''));
@@ -196,7 +234,7 @@ function open(kind,id,fromModel){
  dlg.showModal();
  live();
 }
-function go(v){page=v;filter='all';render();window.scrollTo({top:0});document.querySelector('nav [aria-current=true]')?.focus({preventScroll:true});}
+function go(v){page=v;filter='all';render();window.scrollTo({top:0});Array.from(document.querySelectorAll('nav [aria-current=page]')).find(el=>el.getClientRects().length)?.focus({preventScroll:true});}
 function live(changed){const el=$('#live'),k=editor?.kind;if(!el)return;
 const sp=W.find(data.spools,value('spool')), pr=W.find(data.products,value('product'));
 const n=W.num;
@@ -253,9 +291,34 @@ try{
 }catch(err){$('#err').textContent=err.message;}
 });
 $('#close').onclick=$('#cancel').onclick=()=>dlg.close();
+function renderMenu(which){
+ const panel=$('#app-menu');if(!panel)return;
+ const body=panel.querySelector('[data-menu-body]');
+ panel.querySelector('h2').textContent=which==='install'?'نصب لایه':'بخش‌های کارگاه';
+ if(which==='install'){
+  body.innerHTML='<p class="muted">'+E(window.LayeInstall?.standalone()?'لایه همین حالا در حالت برنامه باز است.':'لایه را از صفحهٔ اصلی مثل یک اپ باز کن. اطلاعات خصوصی با همان حساب همگام می‌ماند.')+'</p>'+
+   '<div class="install-guide"><p><strong>آیفون و آیپد:</strong> در Safari گزینهٔ اشتراک‌گذاری و سپس <bdi>Add to Home Screen</bdi> را بزن.</p><p><strong>اندروید و دسکتاپ:</strong> در منوی مرورگر «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را بزن.</p></div>';
+ }else{
+  body.innerHTML='<div class="app-menu-grid">'+['prints','shops','service','settings'].map(k=>navItem(k)).join('')+'</div><button type="button" class="app-menu-install" data-action="app-install">'+icon('install')+'نصب لایه روی دستگاه</button>';
+ }
+ if(!panel.open)panel.showModal();
+}
+function installLaye(){
+ const api=window.LayeInstall;
+ if(api?.canPrompt())void api.prompt().catch(()=>renderMenu('install'));
+ else renderMenu('install');
+}
+document.querySelector('#app-menu')?.addEventListener('click',e=>{
+ const action=e.target.closest('[data-action]')?.dataset.action;if(!action)return;
+ if(action==='app-install'){installLaye();return;}
+ if(action==='app-menu-close'){e.currentTarget.close();return;}
+ if(action.startsWith('go:')){e.currentTarget.close();go(action.slice(3));}
+});
 app.addEventListener('click',e=>{
  const bt=e.target.closest('[data-action]');if(!bt)return;
  const [k,v]=bt.dataset.action.split(':');
+ if(k==='app-more'){renderMenu('more');return}
+ if(k==='app-install'){installLaye();return}
  if(k==='sync-now'){sync.tick();return}
  if(k==='sync-out'){sync.signOut();return}
  if(k==='sync-push'||k==='sync-pull'){sync.choose(k==='sync-push'?'push':'pull');return}
