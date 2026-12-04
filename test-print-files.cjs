@@ -10,11 +10,12 @@ assert.throws(()=>lib.encodeName('report.pdf',id));
 assert.throws(()=>lib.encodeName('a\u202eb.gcode',id));
 assert.throws(()=>lib.encodeName('آ'.repeat(100)+'.gcode',id));
 let account=id;
-let paths=[];
+let paths=[], stored=null;
 const api=lib.client({ownerId:()=>account,request:async(path,init)=>{
  paths.push([path,init]);
  if(path.includes('/list/'))return Response.json([{name:k,metadata:{size:29}},{name:'folder',metadata:null}]);
- if(init.method==='GET')return new Response('harmless fake bytes');
+ if(init.method==='GET')return new Response(stored||'harmless fake bytes');
+ if(init.body instanceof Blob&&init.body.size>20)stored=init.body;
  return Response.json({Key:'test'});
 }});
 (async()=>{
@@ -32,10 +33,15 @@ const api=lib.client({ownerId:()=>account,request:async(path,init)=>{
  assert.match(paths[2][0],/\/storage\/v1\/object\/authenticated\/laye-print-files\//);
  assert.equal(blob.type,'application/octet-stream');
  assert.equal(await blob.text(),'harmless fake bytes');
+ const bigger=new File(['; sample test data\n'.repeat(25000)],'compressed.gcode');
+ await api.upload(bigger,id);
+ assert.ok(stored&&stored.size<bigger.size/50);
+ const restored=await api.download(list.files[0]);
+ assert.equal(await restored.text(),await bigger.text());
  account=id2;
  await assert.rejects(api.download(list.files[0]),/عوض شده/);
  account=null;
  await assert.rejects(api.list(),/اول وارد/);
- assert.equal(paths.length,3);
+ assert.equal(paths.length,5);
  console.log('PASS: private print-file upload/download, Unicode names and ownership guards (mock transport)');
 })().catch(err=>{console.error(err);process.exit(1);});

@@ -2,6 +2,7 @@
 (function(root){
   'use strict';
   const bucket='laye-print-files', limit=32*1024*1024, pageSize=50, base='/storage/v1/object';
+  const sourceLimit=192*1024*1024;
   const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   const objectName=/^([a-f0-9-]{36})--([a-zA-Z0-9_-]{1,250})\.gcode$/;
   function cleanName(name){
@@ -55,9 +56,16 @@
     async function upload(file, expectedOwner){
       const id=owner(expectedOwner);
       if(!(file instanceof Blob)||file.size<1)throw Error('فایل خالی یا نامعتبر است.');
-      if(file.size>limit)throw Error('حد مجاز هر فایل ۳۲ مگابایت است.');
+      if(file.size>sourceLimit)throw Error('فایل چاپ از ۱۹۲ مگابایت بزرگ‌تر است.');
       const key=encodeName(file.name,crypto.randomUUID());
-      const r=await request(route('',id,key),{method:'POST',headers:{'Content-Type':'application/octet-stream','x-upsert':'false','cache-control':'0'},body:file});
+      let payload=file;
+      if(file.size>256*1024&&typeof CompressionStream!=='undefined'){
+        const packed=await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+        if(packed.size<file.size)payload=packed;
+      }
+      if(payload.size>limit)throw Error('حجم این فایل پس از فشرده‌سازی هنوز از ۳۲ مگابایت بیشتر است.');
+      owner(id);
+      const r=await request(route('',id,key),{method:'POST',headers:{'Content-Type':'application/octet-stream','x-upsert':'false','cache-control':'0'},body:payload});
       if(!r.ok)throw errorFor(r);
       owner(id);
     }
@@ -68,6 +76,19 @@
       if(!r.ok)throw errorFor(r);
       const blob=await r.blob();owner(id);
       if(!blob.size||blob.size>limit)throw Error('فایل دریافت‌شده معتبر نیست.');
+      const prefix=new Uint8Array(await blob.slice(0,3).arrayBuffer());
+      if(prefix[0]===31&&prefix[1]===139&&prefix[2]===8){
+        if(typeof DecompressionStream==='undefined')throw Error('برای باز کردن فایل فشرده، لایه را در مرورگر به‌روز باز کن.');
+        const stream=blob.stream().pipeThrough(new DecompressionStream('gzip'));
+        let size=0;
+        const bounded=stream.pipeThrough(new TransformStream({transform(chunk,controller){
+          size+=chunk.byteLength;
+          if(size>sourceLimit)throw Error('حجم فایل بازشده از حد مجاز بیشتر است.');
+          controller.enqueue(chunk);
+        }}));
+        const expanded=await new Response(bounded).blob();owner(id);
+        return new Blob([expanded],{type:'application/octet-stream'});
+      }
       return new Blob([blob],{type:'application/octet-stream'});
     }
     return {list,upload,download};
