@@ -1,0 +1,59 @@
+(function(root){
+const shops=['فروش تکی','خانواده','کارخونه','قطعات ماشینی (علی)'];
+const levels={simple:[30,50],medium:[35,55],fine:[40,60]};
+const num=x=>Number(x)||0, rnd=x=>Math.round(x*1000)/1000;
+const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+const fresh=()=>({version:1,spools:[],products:[],prints:[],orders:[],service:[],rate:5000,min:150,shops:shops.map(()=>({price:'retail',stock:true}))});
+const find=(a,id)=>a.find(x=>x.id===id);
+const sum=(a,f)=>a.reduce((n,x)=>n+f(x),0);
+const gram=s=>s?s.price/s.weight:0;
+const remaining=(d,s)=>rnd(s.weight-sum(d.prints.filter(p=>p.spool===s.id),p=>p.grams));
+const cost=(grams,hours,extra,g,r)=>grams*g+hours*r+extra;
+function quote(d,p){let c=cost(p.grams,p.hours,p.extra,gram(find(d.spools,p.spool)),d.rate);return {cost:c,wholesale:Math.round(c*(1+p.wholesale/100)),retail:Math.round(c*(1+p.retail/100))}}
+const onhand=(d,p)=>p.opening+sum(d.prints.filter(x=>x.result==='good'&&x.product===p.id),x=>x.qty)-sum(d.orders.filter(x=>x.product===p.id&&x.status==='done'),x=>x.qty);
+const reserved=(d,p)=>sum(d.orders.filter(x=>x.product===p.id&&['confirmed','printing','ready'].includes(x.status)),x=>x.qty);
+const avail=(d,p)=>onhand(d,p)-reserved(d,p);
+const profit=o=>o.qty*(o.unit-o.cost)-o.extra;
+const fail=m=>{throw Error(m)};
+function print(d,p){
+const s=find(d.spools,p.spool);if(!s)fail('قرقره را انتخاب کن.');
+if(p.grams<=0||p.grams>remaining(d,s))fail('وزن مصرفی باید مثبت و در حد موجودی قرقره باشد.');
+if(p.result==='good'&&(!find(d.products,p.product)||!Number.isInteger(p.qty)||p.qty<1))fail('محصول و تعداد قطعه سالم را مشخص کن.');
+if(p.product&&!find(d.products,p.product))fail('محصول پیدا نشد.');
+p.qty=p.result==='good'?p.qty:0;
+p.charge=cost(p.grams,p.hours,p.extra,gram(s),d.rate);
+d.prints.push(p);
+}
+function order(d,o){
+const p=find(d.products,o.product), old=find(d.orders,o.id);
+if(!p)fail('محصول را انتخاب کن.');
+if(old?.status==='done')fail('سفارش تکمیل‌شده برای حفظ سابقه قابل ویرایش نیست.');
+if(!Number.isInteger(o.qty)||o.qty<1||o.unit<0||o.extra<0)fail('مقادیر سفارش معتبر نیست.');
+let capacity=avail(d,p)+(old?.product===p.id&&['confirmed','printing','ready'].includes(old.status)?old.qty:0);
+if(o.status==='done'&&o.qty>capacity)fail('موجودی آزاد برای تحویل کافی نیست.');
+// Orders may reserve future stock while awaiting production.
+o.cost=o.status==='done'?quote(d,p).cost:0;
+if(old)d.orders[d.orders.indexOf(old)]=o;else d.orders.push(o);
+}
+function stats(d){const good=d.prints.filter(x=>x.result==='good').length,bad=d.prints.length-good;
+const low=d.spools.filter(s=>remaining(d,s)<= (s.min??d.min));
+return {grams:sum(d.spools,s=>remaining(d,s)),inventory:sum(d.products,p=>onhand(d,p)*quote(d,p).cost),good,bad,rate:good+bad?good/(good+bad)*100:null,waste:sum(d.prints.filter(x=>x.result==='bad'),x=>x.grams),wasteCost:sum(d.prints.filter(x=>x.result==='bad'),x=>x.charge),profit:sum(d.orders.filter(o=>o.status==='done'),profit),low};
+}
+function snapshot(d,i){const sh=d.shops[i];if(!sh)fail('ویترین نامعتبر است.');
+return {v:1,title:shops[i],items:d.products.filter(p=>p.channels.includes(i)).map(p=>({name:p.name,description:p.description,...(sh.price==='hidden'?{}:{price:quote(d,p)[sh.price]}),...(sh.stock?{available:avail(d,p)>0}:{})}))};}
+function decode(raw){const p=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(raw.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));if(p.v!==1||!shops.includes(p.title)||!Array.isArray(p.items)||p.items.length>1500||p.items.some(x=>!x||typeof x.name!=='string'||typeof x.description!=='string'||('price'in x&&(!Number.isFinite(x.price)||x.price<0))||('available'in x&&typeof x.available!=='boolean')))fail('لینک ویترین معتبر نیست.');return p;}
+function encode(p){return btoa(Array.from(new TextEncoder().encode(JSON.stringify(p)),x=>String.fromCharCode(x)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function restore(raw){
+let d=JSON.parse(raw), arr=['spools','products','prints','orders','service'];
+const nums=(x,keys)=>keys.every(k=>typeof x[k]==='number'&&Number.isFinite(x[k])&&x[k]>=0);
+const strs=(x,keys)=>keys.every(k=>typeof x[k]==='string');
+if(!d||d.version!==1||!arr.every(k=>Array.isArray(d[k])&&d[k].every(x=>x&&typeof x.id==='string')&&new Set(d[k].map(x=>x.id)).size===d[k].length)||!nums(d,['rate','min'])||!Array.isArray(d.shops)||d.shops.length!==4||d.shops.some(s=>!s||!['retail','wholesale','hidden'].includes(s.price)||typeof s.stock!=='boolean'))fail('بکاپ معتبر نیست.');
+if(d.spools.some(x=>!strs(x,['name','color','material'])||!nums(x,['weight','price'])||x.weight<=0||(x.min!=null&&!nums(x,['min']))||remaining(d,x)<0)
+||d.products.some(x=>!strs(x,['name','description'])||!find(d.spools,x.spool)||!Object.hasOwn(levels,x.level)||!Array.isArray(x.channels)||x.channels.some(i=>!Number.isInteger(i)||i<0||i>3)||!nums(x,['grams','hours','extra','retail','wholesale','opening'])||!Number.isInteger(x.opening)||onhand(d,x)<0)
+||d.prints.some(x=>!strs(x,['date','file','note'])||!find(d.spools,x.spool)||!nums(x,['grams','hours','extra','qty','charge'])||x.grams<=0||!['good','bad'].includes(x.result)||(x.result==='good'&&(!find(d.products,x.product)||!Number.isInteger(x.qty)||x.qty<1))||(x.product&&!find(d.products,x.product)))
+||d.orders.some(x=>!strs(x,['customer','date'])||!find(d.products,x.product)||!nums(x,['qty','unit','cost','extra'])||!Number.isInteger(x.qty)||x.qty<1||!['retail','wholesale'].includes(x.type)||!['new','confirmed','printing','ready','done','cancel'].includes(x.status))
+||d.service.some(x=>!strs(x,['printer','date','kind','note','next'])||!nums(x,['cost'])))fail('داده‌های داخل بکاپ ناقص یا ناسازگارند.');
+return d;}
+const api={shops,levels,num,uid,fresh,find,sum,gram,remaining,cost,quote,onhand,reserved,avail,profit,print,order,stats,snapshot,encode,decode,restore};
+if(typeof module!=='undefined')module.exports=api;else root.Workshop=api;
+})(globalThis);
