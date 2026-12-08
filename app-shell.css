@@ -124,3 +124,26 @@
 .inv-history .tbl,.inv-history .empty{margin-top:.7rem}
 .inv-card button{min-height:44px}
 @media(max-width:850px){.laye-app .app-dock{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+/* Workshop priorities, responsive order board and local print metadata */
+.ops-section{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.65rem}
+.ops-section h2{margin:0}.ops-section .eyebrow{margin:0 0 .25rem}
+.ops-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem}
+.ops-grid h3{display:flex;justify-content:space-between;gap:.5rem;font-size:1rem;margin:0 0 .7rem}
+.ops-grid h3 span,.ops-lane h3 small{display:inline-grid;place-items:center;min-width:1.7rem;padding:.12rem .4rem;border-radius:999px;background:#89e5c424;color:#b1f3de;font-variant-numeric:tabular-nums}
+.laye-app button.work-link{width:100%;min-height:44px;margin:.25rem 0 0;text-align:start;line-height:1.55;white-space:normal;overflow-wrap:anywhere}
+.ops-board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem;align-items:start}
+.ops-board[data-single]{grid-template-columns:minmax(0,1fr);max-width:44rem}
+.ops-lane{min-width:0;border-radius:16px;border:1px solid #90b4ca32;background:#14212d66;padding:.65rem;display:grid;gap:.55rem}
+.ops-lane h3{margin:0;display:flex;align-items:center;gap:.45rem;font-size:1rem}
+.ops-lane h3 small{margin-inline-start:auto}.ops-lane .empty{padding:.65rem .45rem}
+.ops-stage{width:.54rem;height:.54rem;border-radius:50%;background:#98bedf}
+.ops-stage[data-stage=confirmed]{background:#dab1f4}.ops-stage[data-stage=printing]{background:#f4c189}.ops-stage[data-stage=ready]{background:#9de5bc}
+.ops-ticket{display:grid;gap:.35rem;min-width:0;border-radius:12px;border:1px solid #8eaac044;background:#172633;padding:.7rem;overflow-wrap:anywhere}
+.ops-ticket p{margin:0;font-size:.84rem}.ops-ticket b{font-size:.95rem}.ops-ticket strong{font-size:1rem}
+.ops-actions{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.2rem}.ops-actions button{min-height:42px;flex:1 1 auto;padding:.35rem .5rem}
+.ops-stage-filter button{min-height:42px}
+.ops-gcode{background:#83b49118;border:1px dashed #83b49166;border-radius:12px}
+.ops-gcode p{margin:.45rem 0;color:var(--muted);font-size:.86rem}
+@media(max-width:1050px){.ops-board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.ops-board,.ops-grid{grid-template-columns:minmax(0,1fr)}.ops-section{flex-wrap:wrap}.ops-section button{min-height:42px}.laye-app .ops-stage-filter{flex-wrap:wrap}}

@@ -48,6 +48,27 @@
    (snapshot.items.length?'<button class="ly-browse" type="button" data-ly-browse>دیدن محصولات '+arrow+'</button>':'')+'</div>'+
    '<div class="ly-hero-art'+(featured?' ly-hero-photo':'')+'">'+(featured?photo(featured,false):catalogArt)+'</div></header>';
  }
+ const shareForm=(item,wholesale)=>'<form class="ly-request" data-ly-request><h3>درخواست خرید</h3><div class="ly-request-fields"><label>تعداد<input name="quantity" type="number" inputmode="numeric" min="'+(wholesale?11:1)+'" max="9999" step="1" value="'+(wholesale?11:1)+'" required></label>'+
+ (item.colors.length?'<label>رنگ<select name="color"><option value="">انتخاب نشده</option>'+item.colors.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></label>':'')+'</div>'+
+ '<p class="ly-request-total" data-request-total aria-live="polite"></p><p class="ly-request-note">این قسمت فقط متن درخواست را می‌سازد. سفارش را برای فروشنده بفرست؛ موجودی و ارسال با او هماهنگ می‌شود.</p><button type="submit" class="ly-detail-btn">کپی متن درخواست</button><textarea rows="4" class="ly-request-message" aria-label="متن درخواست خرید" readonly hidden></textarea><p data-request-status role="status"></p></form>';
+ function orderDraft(name,qty,color,price,wholesale){
+  if(!Number.isSafeInteger(qty)||qty<(wholesale?11:1)||qty>9999)return null;
+  const amount=Number.isSafeInteger(price)&&price>=0&&Number.isSafeInteger(price*qty)?price*qty:null;
+  return {amount,text:'سلام، برای خرید '+n(qty)+' عدد «'+name+'»'+(color?' به رنگ '+color:'')+' پیام می‌دم.'+
+   (amount===null?'':' مبلغ برآوردی ویترین: '+n(amount)+' تومان (بدون ارسال).')+' لطفاً موجودی و زمان تحویل را تأیید کنید.'};
+ }
+ function bindRequest(container,item,wholesale){
+  const form=container.querySelector('[data-ly-request]'), total=form.querySelector('[data-request-total]'), status=form.querySelector('[data-request-status]'), output=form.querySelector('textarea');
+  const getDraft=()=>orderDraft(item.name,form.elements.quantity.valueAsNumber,form.elements.color?.value,item.price,wholesale);
+  const update=()=>{const d=getDraft();total.textContent=!d?(wholesale?'خرید عمده از ۱۱ عدد شروع می‌شود.':'تعداد معتبر وارد کن.'):d.amount===null?'قیمت با فروشنده هماهنگ می‌شود.':'برآورد جمع: '+n(d.amount)+' تومان، بدون هزینهٔ ارسال';return d;};
+  form.addEventListener('input',()=>{status.textContent='';output.hidden=true;update();});
+  form.addEventListener('submit',async e=>{e.preventDefault();const d=update();if(!d)return;
+   output.value=d.text;
+   try{await navigator.clipboard.writeText(d.text);status.textContent='متن کپی شد؛ برای فروشنده بفرست.';}
+   catch{output.hidden=false;output.focus();output.select();status.textContent='متن را کپی کن و برای فروشنده بفرست.';}
+  });
+  update();
+ }
  function mount(host,raw,{preview=false}={}){
   const snapshot=project(raw),items=snapshot.items;
   const priceShown=items.length>0&&items.every(x=>typeof x.price==='number');
@@ -85,12 +106,13 @@
    if(!target.hasAttribute('data-ly-details'))return;
    const item=items[Number(target.dataset.lyDetails)];if(!item)return;
    dialog.querySelector('[data-ly-detail]').innerHTML='<div class="ly-detail-top"><p class="ly-kicker">جزئیات محصول</p><button type="button" data-ly-close aria-label="بستن" autofocus>×</button></div>'+
-    '<div class="ly-detail-media">'+photo(item,false)+'</div><div class="ly-detail-copy"><h2>'+esc(item.name)+'</h2>'+availability(item)+price(item)+colors(item)+(item.description?'<p>'+esc(item.description)+'</p>':'')+'</div>';
+    '<div class="ly-detail-media">'+photo(item,false)+'</div><div class="ly-detail-copy"><h2>'+esc(item.name)+'</h2>'+availability(item)+price(item)+colors(item)+(item.description?'<p>'+esc(item.description)+'</p>':'')+shareForm(item,snapshot.wholesale)+'</div>';
+   bindRequest(dialog,item,snapshot.wholesale);
    dialog.showModal();
   });
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
   refresh();
  }
- const api={mount,select,project};
+ const api={mount,select,project,orderDraft};
  if(typeof module!=='undefined')module.exports=api;else root.LayeCatalog=api;
 })(typeof window==='undefined'?globalThis:window);

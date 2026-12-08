@@ -91,6 +91,19 @@ function publicView(){
  Promise.resolve().then(()=>window.LayeStorefront.read(parts.get('s'))).then(p=>{const snapshot=window.LayeStorefront.attachColors(p,parts.get('c'));show(snapshot&&parts.get('w')==='1'?{...snapshot,wholesale:true}:snapshot);})
   .catch(()=>{if(location.hash===hash)message('ویترین باز نشد','اتصال اینترنت را بررسی کن و صفحه را دوباره باز کن.');});
 }
+const openOrder=o=>!['done','cancel'].includes(o.status);
+const byDue=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||b.date.localeCompare(a.date);
+const dueText=o=>!o.due?'بدون موعد':o.due<today()&&openOrder(o)?'از موعد گذشته · '+D(o.due):o.due===today()?'تحویل امروز':'تحویل: '+D(o.due);
+function workToday(stock){
+ const pending=data.orders.filter(openOrder).sort(byDue), due=pending.filter(o=>o.due&&o.due<=today());
+ const ready=pending.filter(o=>o.status==='ready'&&!due.includes(o));
+ const orderLinks=(rows,msg)=>rows.length?rows.slice(0,4).map(o=>b('order:'+o.id,o.customer+' · '+productName(o.product)+' · '+dueText(o),'work-link')).join(''): '<p class="muted">'+msg+'</p>';
+ return '<section class="zone"><div class="ops-section"><div><p class="eyebrow">اولویت‌ها</p><h2>امروز در کارگاه</h2></div>'+b('go:orders','تابلوی سفارش‌ها')+'</div><div class="grid ops-grid">'+
+ card('<h3>موعد امروز و عقب‌افتاده <span>'+N(due.length)+'</span></h3>'+orderLinks(due,'سفارشی با این موعد نداری.'))+
+ card('<h3>آمادهٔ تحویل <span>'+N(ready.length)+'</span></h3>'+orderLinks(ready,'سفارش آماده‌ای نیست.'))+
+ card('<h3>فیلامنت رو به اتمام <span>'+N(stock.length)+'</span></h3>'+(stock.length?stock.slice(0,4).map(s=>b('spool-adjust:'+s.id,s.name+' · '+N(W.remaining(data,s))+' گرم','work-link')).join(''):'<p class="muted">همهٔ قرقره‌ها بالای آستانه‌اند.</p>'))+
+ '</div></section>';
+}
 function home(){
 const s=W.stats(data);
 const metric=(glyph,a,v,f)=>'<article class="card app-metric"><div class="metric-head">'+icon(glyph)+'<span>'+a+'</span></div><strong>'+v+'</strong><small>'+f+'</small></article>';
@@ -99,8 +112,7 @@ const countModels=(data.models||[]).length;
 return '<section class="work-summary"><div class="work-copy"><p class="eyebrow">داشبورد کارگاه</p><h1>کارگاه لایه</h1><p class="muted">'+(s.low.length?N(s.low.length)+' قرقره نزدیک به اتمام است':'موجودی، تولید و سفارش‌ها در یک نگاه')+'</p>'+
  '<div class="work-actions">'+b('print','ثبت پرینت','primary')+b('order','ثبت سفارش','quiet')+'</div></div>'+
  '<div class="work-counts"><div><strong>'+N(countModels)+'</strong><span>مدل در کارگاه</span></div><div><strong>'+N(openOrders)+'</strong><span>سفارش باز</span></div><div><strong>'+N(data.spools.length)+'</strong><span>قرقره</span></div></div></section>'+
- '<div class="grid metric-grid app-metrics">'+metric('spools','فیلامنت باقی‌مانده',N(s.grams)+' گرم',N(data.spools.length)+' قرقره در انبار')+metric('inventory','ارزش انبار آماده',M(s.inventory),'محصولات دارای هزینهٔ ساخت')+metric('prints','نرخ سلامت تولید',s.rate===null?'—':N(s.rate)+'٪',N(s.good)+' سالم از '+N(s.good+s.bad)+' نوبت')+metric('orders','سود سفارش‌های تحویل‌شده',M(s.profit),'پس از هزینهٔ ساخت و سفارش')+'</div>'+
-zone('هشدارها',s.low.length?grid(s.low.map(x=>card('<h3>'+E(x.name)+'</h3><p class="bad">'+N(W.remaining(data,x))+' گرم باقی مانده</p>')).join('')):box('هشدار کمبود فیلامنت ثبت نشده.'))+
+ workToday(s.low)+ '<div class="grid metric-grid app-metrics">'+metric('spools','فیلامنت باقی‌مانده',N(s.grams)+' گرم',N(data.spools.length)+' قرقره در انبار')+metric('inventory','ارزش انبار آماده',M(s.inventory),'محصولات دارای هزینهٔ ساخت')+metric('prints','نرخ سلامت تولید',s.rate===null?'—':N(s.rate)+'٪',N(s.good)+' سالم از '+N(s.good+s.bad)+' نوبت')+metric('orders','سود سفارش‌های تحویل‌شده',M(s.profit),'پس از هزینهٔ ساخت و سفارش')+'</div>'+
 zone('خلاصهٔ تولید',row(card('<strong>'+N(s.waste)+' گرم ضایعات</strong><p class="muted">هزینهٔ ثبت‌شده: '+M(s.wasteCost)+'</p>')+b('go:prints','تاریخچهٔ تولید')))+
 zone('آخرین سفارش‌ها',orderTable([...data.orders].reverse().slice(0,5),false));
 }
@@ -170,10 +182,24 @@ function prints(){const s=W.stats(data);const f=rv().filter(x=>filter==='all'||x
 '<p class="notice">'+N(s.good)+' پرینت سالم · '+N(s.bad)+' پرینت خراب · '+N(s.waste)+' گرم ضایعات · هزینهٔ ضایعات '+M(s.wasteCost)+'</p>'+
 zone('تاریخچهٔ تولید','<div class="tools bar">'+[['all','همه'],['good','سالم'],['bad','خراب']].map(([v,l])=>b('filter:'+v,l,'','aria-pressed="'+(filter===v)+'"')).join('')+'</div>')+
 zone('سوابق',table(['تاریخ','محصول / قرقره','نتیجه','مصرف / هزینه','فایل و یادداشت'],f.map(x=>[dt(x.date),E(productName(x.product))+'<small>'+E(spoolName(x.spool))+'</small>',badge(goodTitle(x),x.result==='bad')+(x.qty?'<small>'+N(x.qty)+' عدد</small>':''),N(x.grams)+' گرم<small>'+M(x.charge)+'</small>',x.file?'<bdi>'+E(x.file)+'</bdi><small class="desc">'+E(x.note)+'</small>':'<span class="desc">'+E(x.note||'—')+'</span>']),'در این فیلتر پرینتی ثبت نشده است.'))}
-function orderTable(a,actions=true){return table(['مشتری / تاریخ','محصول / تعداد','وضعیت','مبلغ / سود',...(actions?['عملیات']:[])],a.map(x=>[E(x.customer)+'<small>'+dt(x.date)+'</small>',E(productName(x.product))+'<small>'+N(x.qty)+' عدد · '+(x.type==='retail'?'تکی':'عمده')+'</small>',badge(statuses[x.status]),M(x.unit*x.qty)+'<small>'+ (x.status==='done'?'سود: '+M(W.profit(x)):'سود پس از تحویل')+'</small>',...(actions?[x.status==='done'?'—':b('order:'+x.id,'ویرایش وضعیت')]:[])]),'سفارشی در این نما ثبت نشده.')}
+function orderTable(a,actions=true){return table(['مشتری / تاریخ','محصول / تعداد','وضعیت','مبلغ / سود',...(actions?['عملیات']:[])],a.map(x=>[E(x.customer)+'<small>'+dt(x.date)+(x.due?' · '+E(dueText(x)):'')+'</small>',E(productName(x.product))+'<small>'+N(x.qty)+' عدد · '+(x.type==='retail'?'تکی':'عمده')+'</small>',badge(statuses[x.status]),M(x.unit*x.qty)+'<small>'+ (x.status==='done'?'سود: '+M(W.profit(x)):'سود پس از تحویل')+'</small>',...(actions?[x.status==='done'?'—':b('order:'+x.id,'ویرایش وضعیت')]:[])]),'سفارشی در این نما ثبت نشده.')}
+let orderView='board',orderStage='all';
+const stageLabels={new:'ثبت‌شده',confirmed:'رزرو',printing:'در حال تولید',ready:'آمادهٔ تحویل'};
+const stageNext={new:'confirmed',confirmed:'printing',printing:'ready',ready:'done'};
+function orderBoard(active){
+ const stages=Object.keys(stageLabels);
+ const lane=(status)=>{
+  const orders=active.filter(x=>x.status===status);
+  return '<section class="ops-lane" aria-label="'+stageLabels[status]+'"><h3><span class="ops-stage" data-stage="'+status+'"></span>'+stageLabels[status]+' <small>'+N(orders.length)+'</small></h3>'+
+  (orders.length?orders.map(o=>'<article class="ops-ticket"><div><strong>'+E(o.customer)+'</strong><p>'+E(productName(o.product))+' · '+N(o.qty)+' عدد</p></div><p class="'+(o.due&&o.due<today()?'bad':'muted')+'">'+E(dueText(o))+'</p><b>'+M(o.qty*o.unit)+'</b><div class="ops-actions">'+b('order:'+o.id,'ویرایش','quiet')+b('order-next:'+o.id,stageNext[o.status]==='done'?'ثبت تحویل':'مرحلهٔ بعد')+'</div></article>').join(''):box('سفارشی در این مرحله نیست.'))+'</section>';
+ };
+ return '<div class="tools bar ops-stage-filter" aria-label="مرحلهٔ سفارش">'+[['all','همهٔ مراحل'],...stages.map(s=>[s,stageLabels[s]])].map(([s,l])=>b('order-stage:'+s,l,'','aria-pressed="'+(orderStage===s)+'"')).join('')+'</div><div class="ops-board"'+(orderStage==='all'?'':' data-single="true"')+'>'+stages.filter(s=>orderStage==='all'||orderStage===s).map(lane).join('')+'</div>';
+}
 function orders(){return heading('سفارش‌های مشتریان','از ثبت اولیه تا تحویل؛ قیمت فروش سفارش ثبت‌شده عوض نمی‌شود.',b('order','ثبت سفارش','primary'))+
-'<div class="tools bar">'+[['all','همه'],['open','باز'],['done','تکمیل‌شده'],['cancel','لغوشده']].map(([v,l])=>b('filter:'+v,l,'','aria-pressed="'+(filter===v)+'"')).join('')+'</div>'+
-zone('فهرست سفارش‌ها',orderTable([...data.orders].reverse().filter(x=>filter==='all'||(filter==='open'?!['done','cancel'].includes(x.status):x.status===filter))))}
+'<div class="tools bar" aria-label="نمای سفارش‌ها">'+[['board','تابلو'],['list','فهرست و سوابق']].map(([v,l])=>b('order-view:'+v,l,'','aria-pressed="'+(orderView===v)+'"')).join('')+'</div>'+
+(orderView==='board'?orderBoard(data.orders.filter(openOrder).sort(byDue)):
+ '<div class="tools bar">'+[['all','همه'],['open','باز'],['done','تکمیل‌شده'],['cancel','لغوشده']].map(([v,l])=>b('filter:'+v,l,'','aria-pressed="'+(filter===v)+'"')).join('')+'</div>'+
+ zone('فهرست سفارش‌ها',orderTable([...data.orders].reverse().filter(x=>filter==='all'||(filter==='open'?openOrder(x):x.status===filter)))));}
 let shopPhone=false;
 function shops(){
  const p=shopSnapshot(activeShop), sh=data.shops[activeShop],priceMode={retail:'تک',wholesale:'عمده',hidden:'مخفی'};
@@ -308,7 +334,7 @@ form.addEventListener('click',e=>{
  $('#form button[type=submit]').disabled=false;
  paintEditorPhoto();$('#photo-status').textContent='برای ثبت تغییر، ذخیره را بزن.';
 });
-function open(kind,id,fromModel){
+function open(kind,id,fromModel,nextStatus){
  let p,html='',title='';
  const get=k=>W.find(data[k],id);
  if(kind==='stock-edit'||kind==='stock-add'||kind==='stock-new'){
@@ -354,9 +380,9 @@ function open(kind,id,fromModel){
  html=productPhotoFields(p,fromModel)+req('name','نام محصول',p.name)+opts('spool','قرقرهٔ مبنای قیمت',fromModel||p.stockOnly?[['','قرقرهٔ هم‌جنس را تعیین کن'],...sOpts()]:sOpts(),p.spool)+no('grams','وزن هر عدد با ساپورت (گرم)',p.grams,.001)+no('hours','ساعت پرینت هر عدد',p.hours)+no('extra','هزینهٔ جانبی هر عدد (تومان)',p.extra,0,1)+opts('level','پیچیدگی',Object.entries(tier),p.level)+no('retail','سود افزودهٔ تک (%)',p.retail)+no('opening','موجودی اولیه (بدون ثبت پرینت)',p.opening,0,1)+area('description','توضیح قابل‌نمایش به مشتری (اختیاری)',p.description)+
  '<fieldset><legend>نمایش در ویترین‌ها</legend>'+W.shops.map((s,i)=>chk('c'+i,s,p.channels.includes(i))).join('')+'</fieldset>'+remember();}
  if(kind==='print'){if(!data.spools.length){go('spools');tell('اول یک قرقره ثبت کن.');return}const first=W.readyProducts(data)[0];p={result:first?'good':'bad'};title='ثبت پرینت';
- html=date('date','تاریخ',today())+opts('result','نتیجهٔ تولید',[['good','سالم'],['bad','خراب / ضایعات']],p.result)+opts('product','محصول',[['','بدون محصول (فقط ضایعات)'],...pOpts()],first?.id||'')+opts('spool','قرقرهٔ مصرفی',sOpts(),first?.spool)+no('qty','تعداد قطعهٔ سالم',1,0,1)+no('grams','کل وزن مصرفی با ساپورت (گرم)','',.001)+no('hours','کل ساعت پرینت',0)+no('extra','هزینهٔ جانبی این نوبت (تومان)',0,0,1)+input('file','نام فایل STL / 3MF (اختیاری)','','text','maxlength="180"',true)+area('note','تنظیمات اسلایسر / علت خرابی','')+remember();}
- if(kind==='order'){const old=get('orders'),first=W.readyProducts(data)[0];if(!old&&!first){go('products');tell('اول یک محصول فعال تعریف کن.');return}p=old||{product:first.id,date:today(),type:'retail',qty:1,extra:0,status:'new'};title=id?'ویرایش سفارش':'ثبت سفارش';
- html=req('customer','نام مشتری',p.customer)+date('date','تاریخ سفارش',p.date)+opts('product','محصول',pOpts(p.product),p.product)+opts('type','نوع فروش',[['retail','تکی'],['wholesale','عمده']],p.type)+no('qty','تعداد',p.qty,1,1)+no('unit','قیمت فروش هر عدد (تومان)',p.unit??W.quote(data,W.find(data.products,p.product))[p.type],0,1)+no('extra','هزینهٔ مستقیم سفارش (تومان)',p.extra,0,1)+opts('status','وضعیت',Object.entries(statuses),p.status)+area('note','یادداشت سفارش (اختیاری)',p.note)+remember();}
+ html='<fieldset class="wide ops-gcode"><legend>پر کردن از فایل اسلایسر</legend><label>فایل متنی G-code<input type="file" accept=".gcode,.gco" id="gcode-info-in"></label><p id="gcode-info-note" aria-live="polite">وزن و زمان را از فایل می‌خواند؛ چیزی آپلود نمی‌شود.</p><button type="button" id="gcode-info-apply" hidden>اعمال مقادیر خوانده‌شده</button></fieldset>'+date('date','تاریخ',today())+opts('result','نتیجهٔ تولید',[['good','سالم'],['bad','خراب / ضایعات']],p.result)+opts('product','محصول',[['','بدون محصول (فقط ضایعات)'],...pOpts()],first?.id||'')+opts('spool','قرقرهٔ مصرفی',sOpts(),first?.spool)+no('qty','تعداد قطعهٔ سالم',1,0,1)+no('grams','کل وزن مصرفی با ساپورت (گرم)','',.001)+no('hours','کل ساعت پرینت',0)+no('extra','هزینهٔ جانبی این نوبت (تومان)',0,0,1)+input('file','نام فایل STL / 3MF (اختیاری)','','text','maxlength="180"',true)+area('note','تنظیمات اسلایسر / علت خرابی','')+remember();}
+ if(kind==='order'){const old=get('orders'),first=W.readyProducts(data)[0];if(!old&&!first){go('products');tell('اول یک محصول فعال تعریف کن.');return}p=old?{...old,status:nextStatus||old.status}:{product:first.id,date:today(),type:'retail',qty:1,extra:0,status:'new'};title=id?'ویرایش سفارش':'ثبت سفارش';
+ html=req('customer','نام مشتری',p.customer)+date('date','تاریخ سفارش',p.date)+date('due','موعد تحویل (اختیاری)',p.due,false)+opts('product','محصول',pOpts(p.product),p.product)+opts('type','نوع فروش',[['retail','تکی'],['wholesale','عمده']],p.type)+no('qty','تعداد',p.qty,1,1)+no('unit','قیمت فروش هر عدد (تومان)',p.unit??W.quote(data,W.find(data.products,p.product))[p.type],0,1)+no('extra','هزینهٔ مستقیم سفارش (تومان)',p.extra,0,1)+opts('status','وضعیت',Object.entries(statuses),p.status)+area('note','یادداشت سفارش (اختیاری)',p.note)+remember();}
  if(kind==='service'){p=get('service')||{date:today(),cost:0,kind:'سرویس دوره‌ای'};title=id?'ویرایش سرویس':'ثبت سرویس پرینتر';
  html=req('printer','نام پرینتر',p.printer)+date('date','تاریخ انجام',p.date)+opts('kind','نوع خدمت',[['سرویس دوره‌ای','سرویس دوره‌ای'],['تعمیر','تعمیر'],['تعویض قطعه','تعویض قطعه'],['کالیبراسیون','کالیبراسیون']],p.kind)+no('cost','هزینه (تومان)',p.cost,0,1)+date('next','موعد بعدی (اختیاری)',p.next,false)+area('note','کار انجام‌شده / قطعات',''+(p.note??''));}
  if(kind==='shop'){p=data.shops[activeShop];title='تنظیمات '+W.shops[activeShop];
@@ -410,16 +436,39 @@ if(k==='product'){
  let q=W.quote(data,{spool:value('spool'),grams:n(value('grams')),hours:n(value('hours')),extra:n(value('extra')),retail:n(value('retail'))});
  el.textContent='هزینه: '+M(q.cost)+' · عمده: '+M(q.wholesale)+' · تک: '+M(q.retail);}
 if(k==='print'){if(changed==='product'&&pr){form.elements.spool.value=pr.spool;applyRecipe(pr)}
- if(changed==='qty'&&pr&&value('result')==='good')applyRecipe(pr);
+ if(changed==='qty'&&pr&&value('result')==='good'&&!editor.gcodeApplied)applyRecipe(pr);
  if(changed==='result'&&value('result')==='good'){form.elements.qty.value=Math.max(1,n(value('qty')));if(pr)applyRecipe(pr);}
  if(!changed&&pr&&!value('grams')&&value('result')==='good')applyRecipe(pr);
  form.elements.qty.disabled=value('result')==='bad';
  const s=W.find(data.spools,value('spool'));el.textContent='ماندهٔ قرقره: '+N(s?W.remaining(data,s):0)+' گرم · هزینهٔ این نوبت: '+M(W.cost(n(value('grams')),n(value('hours')),n(value('extra')),W.gram(s),data.rate));}
 if(k==='order'&&pr){if(changed==='type'||changed==='product')form.elements.unit.value=W.quote(data,pr)[value('type')];el.textContent='موجودی آزاد: '+N(Math.max(0,W.avail(data,pr)))+' · سود تخمینی: '+M(n(value('qty'))*(n(value('unit'))-W.quote(data,pr).cost)-n(value('extra')));}
 }
-function applyRecipe(p){if(value('result')!=='good')return;const n=Math.max(1,W.num(value('qty')));for(const k of ['grams','hours','extra'])form.elements[k].value=Math.round(p[k]*n*1000)/1000;}
+function applyRecipe(p){if(value('result')!=='good'||editor?.gcodeApplied)return;const n=Math.max(1,W.num(value('qty')));for(const k of ['grams','hours','extra'])form.elements[k].value=Math.round(p[k]*n*1000)/1000;}
 form.addEventListener('input',e=>{if(e.target.tagName!=='SELECT')live(e.target.name)});
 form.addEventListener('change',e=>{if(e.target.tagName==='SELECT')live(e.target.name)});
+form.addEventListener('change',async e=>{
+ const f=e.target;if(f.id!=='gcode-info-in'||editor?.kind!=='print')return;
+ const current=editor, file=f.files[0], note=$('#gcode-info-note'), apply=$('#gcode-info-apply');
+ const ticket=Symbol();current.gcodeTicket=ticket;current.gcodeInfo=null;apply.hidden=true;
+ if(!file){note.textContent='فایلی انتخاب نشده.';return;}
+ note.textContent='در حال خواندن اطلاعات فایل…';
+ try{
+  const info=await LayeGcode.read(file);
+  if(!dlg.open||editor!==current||current.gcodeTicket!==ticket)return;
+  const parts=[info.grams?N(info.grams)+' گرم':null,info.seconds?N(Math.floor(info.seconds/60))+' دقیقه و '+N(Math.round(info.seconds%60))+' ثانیه':null].filter(Boolean);
+  note.textContent=(parts.length?parts.join(' · ')+' برای کل نوبت چاپ.':'وزن یا زمان معتبر در فایل پیدا نشد.')+(info.multi?' فایل چندفیلامنته است؛ وزن به یک قرقره نسبت داده نشد.':'');
+  current.gcodeInfo={...info,name:file.name.slice(0,180)};apply.hidden=!parts.length;
+ }catch(err){if(dlg.open&&editor===current&&current.gcodeTicket===ticket)note.textContent=err.message;}
+});
+form.addEventListener('click',e=>{
+ if(e.target.id!=='gcode-info-apply'||!editor?.gcodeInfo)return;
+ const info=editor.gcodeInfo;
+ if(info.grams)form.elements.grams.value=info.grams;
+ if(info.seconds)form.elements.hours.value=Number((info.seconds/3600).toFixed(8));
+ form.elements.file.value=info.name;editor.gcodeApplied=true;live('gcode');
+ $('#gcode-info-note').textContent+=' به فرم اضافه شد؛ قبل از ثبت، قرقره و تعداد را بررسی کن.';
+ e.target.hidden=true;form.elements.spool.focus();
+});
 function trim(s){return String(s??'').trim()}
 form.addEventListener('submit',async e=>{
 e.preventDefault();if(!editor||editor.photoLoading)return;const {kind,id,fromModel,photo}=editor;
@@ -470,7 +519,7 @@ try{
  }
  if(kind==='product'){if(!s('name'))throw Error('نام محصول را وارد کن.');if(!W.find(next.spools,s('spool')))throw Error('قرقرهٔ مبنای قیمت را انتخاب کن.');const origin=fromModel?.sourceKey||W.find(next.products,i)?.modelSource;const previous=W.find(next.products,i);const p={id:i,pricePolicy:'custom',...(previous?.archived?{archived:true}:{}),...(previous?.stockAdjustments?{stockAdjustments:previous.stockAdjustments}:{}),...(photo!==undefined?{photo}:{}),...(origin?{modelSource:origin}:{}),name:s('name'),description:s('description'),spool:s('spool'),level:s('level'),grams:n('grams'),hours:n('hours'),extra:n('extra'),retail:n('retail'),wholesale:previous?.wholesale??W.defaultMarkup.wholesale,opening:n('opening'),channels:W.shops.map((_,i)=>i).filter(i=>f.has('c'+i))};if(W.onhand(next,p)<0)throw Error('این اصلاح موجودی آماده را منفی می‌کند.');up('products',p);}
  if(kind==='print')W.print(next,{id:i,date:s('date'),result:s('result'),product:s('product'),spool:s('spool'),qty:n('qty'),grams:n('grams'),hours:n('hours'),extra:n('extra'),file:s('file'),note:s('note')});
- if(kind==='order'){if(!s('customer'))throw Error('نام مشتری را وارد کن.');W.order(next,{id:i,customer:s('customer'),date:s('date'),product:s('product'),type:s('type'),status:s('status'),qty:n('qty'),unit:n('unit'),extra:n('extra'),note:s('note')});}
+ if(kind==='order'){if(!s('customer'))throw Error('نام مشتری را وارد کن.');W.order(next,{id:i,customer:s('customer'),date:s('date'),...(s('due')?{due:s('due')}:{}),product:s('product'),type:s('type'),status:s('status'),qty:n('qty'),unit:n('unit'),extra:n('extra'),note:s('note')});}
  if(kind==='service'){if(!s('printer'))throw Error('نام پرینتر را وارد کن.');up('service',{id:i,printer:s('printer'),date:s('date'),kind:s('kind'),cost:n('cost'),next:s('next'),note:s('note')});}
  if(kind==='shop')next.shops[activeShop]={price:s('price'),stock:f.has('stock'),showColors:f.has('showColors')};
  if(kind==='prefs'){next.rate=n('rate');next.min=n('min');const step=n('priceRound');if(!W.priceSteps.includes(step))throw Error('مضرب گرد کردن معتبر نیست.');next.priceRound=step;}
@@ -516,6 +565,8 @@ app.addEventListener('click',e=>{
  if(k==='sync-push'||k==='sync-pull'){sync.choose(k==='sync-push'?'push':'pull');return}
  if(k==='go'){go(v);return}
  if(k==='filter'){filter=v;render();app.querySelector('[aria-pressed=true]')?.focus();return}
+ if(k==='order-view'||k==='order-stage'){if(k==='order-view')orderView=v;else orderStage=v;render();app.querySelector('[data-action="'+k+':'+v+'"]')?.focus();return}
+ if(k==='order-next'){const o=W.find(data.orders,v);if(o&&stageNext[o.status])open('order',v,undefined,stageNext[o.status]);return}
  if(k==='shop-width'){shopPhone=!shopPhone;render();$('[data-action=shop-width]')?.focus();return}
  if(k==='shop-tab'){activeShop=Number(v);render();app.querySelector('[aria-pressed=true]')?.focus();return}
  if(k==='backup'){if(storageIssue){tell(storageIssue);return}const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='laye-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);tell('بکاپ آماده شد.');return}
