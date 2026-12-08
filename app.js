@@ -38,7 +38,7 @@ const glyphs={
 };
 const icon=k=>'<svg class="shell-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+glyphs[k]+'</svg>';
 const wordmark=()=>'<span class="mark app-mark" aria-hidden="true"><img src="icons/laye.svg" alt="" width="44" height="44"></span>';
-const brand=()=>'<div class="brand app-brand">'+wordmark()+'<div><strong>لایه</strong><p>مدیریت کارگاه پرینت سه‌بعدی</p></div></div>';
+const brand=()=>'<div class="brand app-brand">'+wordmark()+'<div><strong><bdi lang="en">Emza Workshop</bdi></strong><p>مدیریت کارگاه پرینت سه‌بعدی</p></div></div>';
 const primaryMobile=['home','orders','products','inventory'];
 const compactLayout=window.matchMedia?.('(max-width: 850px)')||{matches:false};
 const sections=[
@@ -53,7 +53,7 @@ function appFrame(content){
  const mobile=primaryMobile.map(k=>navItem(k,k==='home'?'امروز':'')).join('');
  const menu=sections.map(([title,keys])=>'<p class="nav-caption">'+title+'</p><div class="app-side-section">'+keys.map(k=>navItem(k)).join('')+'</div>').join('');
  return '<div class="shell laye-app"><aside class="rail app-rail">'+brand()+
- '<nav aria-label="ناوبری کارگاه">'+menu+'</nav><button type="button" class="rail-install" data-action="app-install">'+icon('install')+'<span>نصب لایه</span></button></aside>'+
+ '<nav aria-label="ناوبری کارگاه">'+menu+'</nav><button type="button" class="rail-install" data-action="app-install">'+icon('install')+'<span>نصب اپ</span></button></aside>'+
  '<div class="app-workspace"><header class="app-topbar"><div class="app-mobile-brand">'+brand()+'</div><p class="app-crumb"><span>فضای کار</span><span aria-hidden="true"> / </span><strong>'+E(nav.find(n=>n[0]===page)?.[2]||'داشبورد')+'</strong></p><div class="app-top-actions"><button type="button" id="sync-badge" data-action="go:settings" class="quiet app-sync"></button><button type="button" class="app-overflow" data-action="app-more" aria-haspopup="dialog" aria-label="بخش‌های دیگر">'+icon('more')+'</button></div></header>'+
  '<main id="main">'+content+'</main></div>'+
  '<div class="app-mobile-footer"><nav class="app-dock" aria-label="دسترسی سریع">'+mobile+'</nav><button class="app-quick" type="button" data-action="app-quick" aria-haspopup="dialog" aria-label="ثبت سریع">'+icon('plus')+'</button></div></div>';
@@ -77,7 +77,7 @@ function shopSnapshot(index){
 }
 function publicView(){
  const hash=location.hash;
- const message=(title,body,busy=false)=>{app.innerHTML='<main class="ly-public"><section class="ly-public-message"><p class="eyebrow">ویترین لایه</p><h1>'+E(title)+'</h1><p role="'+(busy?'status':'alert')+'">'+E(body)+'</p></section></main>';};
+ const message=(title,body,busy=false)=>{app.innerHTML='<main class="ly-public"><section class="ly-public-message"><p class="eyebrow">ویترین Emza Workshop</p><h1>'+E(title)+'</h1><p role="'+(busy?'status':'alert')+'">'+E(body)+'</p></section></main>';};
  const show=p=>{
   if(location.hash!==hash)return;
   if(!p){message('لینک ویترین در دسترس نیست','از فرستنده یک لینک تازه بگیر.');return;}
@@ -88,7 +88,7 @@ function publicView(){
   try{show(W.decode(hash.slice(3)));}catch{message('لینک ویترین معتبر نیست','آدرس را کامل باز کن یا از فرستنده یک لینک تازه بگیر.');}
   return;
  }
- message('ویترین لایه','در حال دریافت محصولات…',true);
+ message('ویترین Emza Workshop','در حال دریافت محصولات…',true);
  const parts=new URLSearchParams(hash.slice(1));
  Promise.resolve().then(()=>window.LayeStorefront.read(parts.get('s'))).then(p=>{const snapshot=window.LayeStorefront.attachColors(p,parts.get('c'));show(snapshot&&!snapshot.livePrice&&parts.get('w')==='1'?{...snapshot,wholesale:true}:snapshot);})
   .catch(()=>{if(location.hash===hash)message('ویترین باز نشد','اتصال اینترنت را بررسی کن و صفحه را دوباره باز کن.');});
@@ -367,7 +367,7 @@ function open(kind,id,fromModel,nextStatus){
   }
   html=choice+(kind==='stock-new'?'':opts('stockMode','نوع ثبت',[['count','شمارش: تعداد واقعی روی قفسه'],['add','افزودن: تعداد چاپ‌های قبلی که هنوز ثبت نشده']],mode,true))+
    input('stockQuantity','تعداد قطعه',mode==='count'&&product?W.onhand(data,product):'','number','min="0" max="1000000" step="1" inputmode="numeric" required',true)+
-   input('stockNote','یادداشت (اختیاری)','','text','maxlength="200" placeholder="مثلاً چاپ‌های قبل از ثبت در لایه"',true)+
+   input('stockNote','یادداشت (اختیاری)','','text','maxlength="200" placeholder="مثلاً چاپ‌های قبل از ثبت در اپ"',true)+
    '<p class="muted wide">از فیلامنت کم نمی‌شود و سابقهٔ تولید، قیمت‌ها و سفارش‌ها تغییر نمی‌کنند.</p>'+remember();
  }
  if(kind==='spool-adjust'){
@@ -375,7 +375,7 @@ function open(kind,id,fromModel,nextStatus){
   title='ثبت ماندهٔ قرقره';
   html='<p class="wide notice"><strong>'+E(p.name)+'</strong><br>وزن اولیه: '+N(p.weight)+' گرم · ماندهٔ ثبت‌شده: '+N(W.remaining(data,p))+' گرم</p>'+
   input('measured','ماندهٔ واقعی بدون وزن قرقره (گرم)',W.remaining(data,p),'number','min="0" max="'+E(p.weight)+'" step="0.001" inputmode="decimal" required',true)+
-  input('adjustNote','یادداشت (اختیاری)','','text','maxlength="200" placeholder="مثلاً مصرف قبل از ثبت در لایه"',true)+
+  input('adjustNote','یادداشت (اختیاری)','','text','maxlength="200" placeholder="مثلاً مصرف قبل از ثبت در اپ"',true)+
   '<p class="muted wide">این کار فقط موجودی فیلامنت را اصلاح می‌کند؛ پرینت، ضایعات و قیمت خرید ثبت‌شده عوض نمی‌شوند.</p>'+remember();
  }
  if(kind==='spool'){p=get('spools')||{material:'PLA',weight:1000};title=id?'ویرایش قرقره':'ثبت خرید قرقره';
@@ -409,7 +409,7 @@ function open(kind,id,fromModel,nextStatus){
  if(kind==='share'){
   title='لینک '+W.shops[activeShop];const u=new URL(location.href);u.search='';
   const allowed=u.protocol==='https:'&&!['localhost','127.0.0.1','0.0.0.0','[::1]'].includes(u.hostname);
-  if(!allowed)html='<p class="wide notice">برای ساخت لینک مشتری، لایه را با آدرس اصلی باز کن.</p>';
+  if(!allowed)html='<p class="wide notice">برای ساخت لینک مشتری، اپ را با آدرس اصلی باز کن.</p>';
   else if(sync.ownerId()&&window.LayeStorefront){
    const snapshot=shopSnapshot(activeShop);
    html='<p class="wide notice">این لینک بدون ورود باز می‌شود. فقط '+N(snapshot.items.length)+' محصول این گروه و قیمت و موجودی مجازشان همراه تصاویرشان دیده می‌شود. فایل چاپ و اطلاعات کارگاه در لینک نیست. قیمت در لینک‌های تصویریِ زنده خودکار به‌روز می‌شود. اعتبار لینک ۹۰ روز است.</p><div id="storefront-link-box" class="wide"></div>';
@@ -496,7 +496,7 @@ if(kind==='live-price'){
  try{
   const url=new URL(raw),samePath=url.pathname.replace(/index\.html$/,'')===location.pathname.replace(/index\.html$/,'');
   const token=new URLSearchParams(url.hash.slice(1)).get('s');
-  if(url.origin!==location.origin||!samePath||!LayeStorefront.isToken(token))throw Error('این لینک تصویری لایه نیست؛ لینک متنیِ قدیمی قابل تبدیل نیست.');
+  if(url.origin!==location.origin||!samePath||!LayeStorefront.isToken(token))throw Error('این لینک تصویری Emza Workshop نیست؛ لینک متنیِ قدیمی قابل تبدیل نیست.');
   await sync.tick();if(editor!==current||!dlg.open)return;
   if(sync.state().mode!=='ready')throw Error('اول داده‌های کارگاه را همگام کن و دوباره بزن.');
   if(!await LayeStorefront.enableLive(token,activeShop,sync.privateFetch))throw Error('لینک فعالِ این حساب و ویترین پیدا نشد یا نام محصولاتش با ویترین فعلی یکی نیست.');
@@ -570,14 +570,14 @@ $('#close').onclick=$('#cancel').onclick=()=>dlg.close();
 function renderMenu(which){
  const panel=$('#app-menu');if(!panel)return;
  const body=panel.querySelector('[data-menu-body]');
- panel.querySelector('h2').textContent=which==='install'?'نصب لایه':which==='quick'?'ثبت سریع':'بخش‌های کارگاه';
+ panel.querySelector('h2').textContent=which==='install'?'نصب اپ':which==='quick'?'ثبت سریع':'بخش‌های کارگاه';
  if(which==='install'){
-  body.innerHTML='<p class="muted">'+E(window.LayeInstall?.standalone()?'لایه همین حالا در حالت برنامه باز است.':'لایه را از صفحهٔ اصلی مثل یک اپ باز کن. اطلاعات خصوصی با همان حساب همگام می‌ماند.')+'</p>'+
+  body.innerHTML='<p class="muted">'+E(window.LayeInstall?.standalone()?'اپ همین حالا در حالت برنامه باز است.':'اپ را از صفحهٔ اصلی مثل یک اپ باز کن. اطلاعات خصوصی با همان حساب همگام می‌ماند.')+'</p>'+
    '<div class="install-guide"><p><strong>آیفون و آیپد:</strong> در Safari گزینهٔ اشتراک‌گذاری و سپس <bdi>Add to Home Screen</bdi> را بزن.</p><p><strong>اندروید و دسکتاپ:</strong> در منوی مرورگر «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را بزن.</p></div>';
  }else if(which==='quick'){
   body.innerHTML='<div class="app-menu-grid quick-menu-grid">'+[['print','ثبت پرینت','prints'],['order','سفارش جدید','orders'],['spool','خرید قرقره','spools'],['stock-edit','ثبت موجودی','inventory']].map(([action,label,glyph])=>'<button type="button" data-action="quick:'+action+'">'+icon(glyph)+E(label)+'</button>').join('')+'</div>';
  }else{
-  body.innerHTML='<div class="app-menu-grid">'+['spools','prints','shops','service','settings'].map(k=>navItem(k)).join('')+'</div><button type="button" class="app-menu-install" data-action="app-install">'+icon('install')+'نصب لایه روی دستگاه</button>';
+  body.innerHTML='<div class="app-menu-grid">'+['spools','prints','shops','service','settings'].map(k=>navItem(k)).join('')+'</div><button type="button" class="app-menu-install" data-action="app-install">'+icon('install')+'نصب اپ روی دستگاه</button>';
  }
  if(!panel.open)panel.showModal();
 }
