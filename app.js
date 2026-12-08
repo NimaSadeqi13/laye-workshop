@@ -88,7 +88,7 @@ function publicView(){
  }
  message('ویترین لایه','در حال دریافت محصولات…',true);
  const parts=new URLSearchParams(hash.slice(1));
- Promise.resolve().then(()=>window.LayeStorefront.read(parts.get('s'))).then(p=>{const snapshot=window.LayeStorefront.attachColors(p,parts.get('c'));show(snapshot&&parts.get('w')==='1'?{...snapshot,wholesale:true}:snapshot);})
+ Promise.resolve().then(()=>window.LayeStorefront.read(parts.get('s'))).then(p=>{const snapshot=window.LayeStorefront.attachColors(p,parts.get('c'));show(snapshot&&!snapshot.livePrice&&parts.get('w')==='1'?{...snapshot,wholesale:true}:snapshot);})
   .catch(()=>{if(location.hash===hash)message('ویترین باز نشد','اتصال اینترنت را بررسی کن و صفحه را دوباره باز کن.');});
 }
 const openOrder=o=>!['done','cancel'].includes(o.status);
@@ -204,10 +204,10 @@ function orders(){return heading('سفارش‌ها','از ثبت تا تحوی�
 let shopPhone=false;
 function shops(){
  const p=shopSnapshot(activeShop), sh=data.shops[activeShop],priceMode={retail:'تک',wholesale:'عمده',hidden:'مخفی'};
- return heading('ویترین‌های مشتری','انتخاب ویترین، پیش‌نمایش چیزی که مشتری می‌بیند و ساخت لینک.',b('shop','تنظیم ویترین')+b('share','ساخت لینک مشتری','primary'))+
+ return heading('ویترین‌های مشتری','انتخاب ویترین، پیش‌نمایش چیزی که مشتری می‌بیند و ساخت لینک.',b('shop','تنظیم ویترین')+(sync.ownerId()&&sh.price!=='hidden'?b('live-price','اتصال لینک قبلی'):'')+b('share','ساخت لینک مشتری','primary'))+
  '<div class="tools bar" aria-label="انتخاب ویترین">'+W.shops.map((s,i)=>b('shop-tab:'+i,s+' · '+N(W.shopProducts(data,i).length),i===activeShop?'primary':'','aria-pressed="'+(i===activeShop)+'"')).join('')+'</div>'+
  '<section class="zone"><div class="ly-preview-head"><h2>پیش‌نمایش مشتری</h2>'+b('shop-width',shopPhone?'پیش‌نمایش تمام‌عرض':'پیش‌نمایش گوشی','','aria-pressed="'+shopPhone+'"')+'</div>'+
- '<p class="notice">قیمت: '+priceMode[sh.price]+' · موجودی: '+(sh.stock?'نمایان':'مخفی')+' · رنگ‌ سفارش: '+(sh.showColors===false?'مخفی':'نمایان')+' · برای ارسال تغییرات، لینک تازه بساز.</p>'+
+ '<p class="notice">قیمت: '+priceMode[sh.price]+' · موجودی: '+(sh.stock?'نمایان':'مخفی')+' · رنگ‌ سفارش: '+(sh.showColors===false?'مخفی':'نمایان')+' · لینک تصویریِ زنده پس از همگام‌سازی، قیمت تازه را روی همان آدرس نشان می‌دهد.</p>'+
  '<div class="ly-preview" data-phone="'+shopPhone+'" id="shop-preview"></div></section>'+
  zone('نمای کلی مدیر',table(['ویترین','محصول','قیمت','موجودی'],W.shops.map((s,i)=>[E(s),N(W.shopProducts(data,i).length),priceMode[data.shops[i].price],data.shops[i].stock?'نمایش':'مخفی']),'—'));
 }
@@ -256,11 +256,11 @@ const sync=createLayeSync({
   validate:payload=>{const x=W.restore(JSON.stringify(payload));if(x.models)x.models=x.models.map(ModelShelf.check);return x;},
   apply:payload=>{persist(payload);render();},
   empty:x=>['spools','models','products','prints','orders','service'].every(k=>!x[k]?.length)&&x.rate===5000&&x.min===150&&W.priceStep(x)===1000&&x.shops.every(s=>s.price==='retail'&&s.stock===true&&s.showColors!==false),
-  blocked:()=>!!storageIssue||dlg.open||['model-search','product-search','inventory-search'].includes(document.activeElement?.id),
+  blocked:()=>!!storageIssue||(dlg.open&&!['share','live-price'].includes(editor?.kind))||['model-search','product-search','inventory-search'].includes(document.activeElement?.id),
   backup:exportCopy,repaint:updateSyncPanel
 });
 function settings(){return heading('تنظیمات و بکاپ','همگام‌سازی خصوصی، تنظیمات هزینه و بکاپ دستی.')+
-grid('<article id="sync-panel" class="card"></article>'+(window.LayePrintFiles?'<article id="print-files-panel" class="card"></article>':'')+card('<h3>هزینه‌ها و هشدار</h3><p>عمده: هزینهٔ ساخت ÷ ۰٫۶، گرد شده رو به بالا به مضرب ۵٬۰۰۰ تومان.</p><p>تکی: پیش‌فرض ۳ برابر هزینهٔ ساخت، گرد شده رو به بالا به مضرب '+M(W.priceStep(data))+'</p><p>نرخ ساعت پرینت: '+M(data.rate)+'</p><p>آستانهٔ پیش‌فرض: '+N(data.min)+' گرم</p>'+b('prefs','ویرایش تنظیمات'))+
+grid('<article id="sync-panel" class="card"></article>'+(window.LayePrintFiles?'<article id="print-files-panel" class="card"></article>':'')+card('<h3>هزینه‌ها و هشدار</h3><p>عمده: هزینهٔ ساخت ÷ ۰٫۶، گرد شده رو به بالا به مضرب ۵٬۰۰۰ تومان.</p><p>تکی: پیش‌فرض ۳ برابر هزینه با مبنای گران‌ترین قیمت هر گرم بین همهٔ فیلامنت‌ها، به‌جز ویترین کارخونه و علی، گرد شده رو به بالا به مضرب '+M(W.priceStep(data))+'</p><p>نرخ ساعت پرینت: '+M(data.rate)+'</p><p>آستانهٔ پیش‌فرض: '+N(data.min)+' گرم</p>'+b('prefs','ویرایش تنظیمات'))+
 card('<h3>پشتیبان‌گیری</h3><p class="muted">برای انتقال بین دستگاه‌ها از بکاپ استفاده کن. فایل بکاپ شامل داده‌های خصوصی کارگاه است.</p><div class="tools">'+b('backup','دانلود بکاپ JSON','primary')+b('restore','بازیابی بکاپ')+'</div><input type="file" id="backup-in" accept=".json,application/json" hidden>'))}
 function render(){if(isCustomer()){publicView();return}
 const keepFiles=page==='settings'?$('#print-files-panel'):null;
@@ -389,17 +389,22 @@ function open(kind,id,fromModel,nextStatus){
  if(kind==='shop'){p=data.shops[activeShop];title='تنظیمات '+W.shops[activeShop];
  html=opts('price','نمایش قیمت',[['retail','تک'],['wholesale','عمده'],['hidden','مخفی']],p.price)+'<fieldset><legend>موجودی</legend>'+chk('stock','نمایش موجود / ناموجود',p.stock)+'</fieldset><fieldset><legend>رنگ‌های قابل تولید</legend>'+chk('showColors','نمایش رنگ‌های قابل سفارش',p.showColors!==false)+'</fieldset>';}
  if(kind==='prefs'){title='پیش‌فرض‌های کارگاه';html=no('rate','نرخ ساعتی برق و استهلاک (تومان)',data.rate,0,1)+no('min','آستانهٔ کمبود (گرم)',data.min)+opts('priceRound','گرد کردن قیمت فروش به بالا',W.priceSteps.map(step=>[step,'مضرب '+M(step)]),W.priceStep(data),true);}
+ if(kind==='live-price'){
+  title='قیمت زندهٔ لینک قبلی';
+  html='<p class="wide notice">لینک تصویری همین ویترین را وارد کن. از این به بعد فقط قیمت‌ها از کارگاه می‌آیند؛ آدرس، عکس‌ها و فهرست محصولات همان می‌ماند. حالت انتخاب‌شده: '+(data.shops[activeShop].price==='wholesale'?'عمده':'تکی')+'.</p>'+
+   input('liveLink','آدرس کامل لینک مشتری','','url','required maxlength="22000" dir="ltr"',true);
+ }
  if(kind==='share'){
   title='لینک '+W.shops[activeShop];const u=new URL(location.href);u.search='';
   const allowed=u.protocol==='https:'&&!['localhost','127.0.0.1','0.0.0.0','[::1]'].includes(u.hostname);
   if(!allowed)html='<p class="wide notice">برای ساخت لینک مشتری، لایه را با آدرس اصلی باز کن.</p>';
   else if(sync.ownerId()&&window.LayeStorefront){
    const snapshot=shopSnapshot(activeShop);
-   html='<p class="wide notice">این لینک بدون ورود باز می‌شود. فقط '+N(snapshot.items.length)+' محصول این گروه و قیمت و موجودی مجازشان همراه تصاویرشان دیده می‌شود. فایل چاپ و اطلاعات کارگاه در لینک نیست. لینک تصویری تا ۹۰ روز اعتبار دارد.</p><div id="storefront-link-box" class="wide"></div>';
+   html='<p class="wide notice">این لینک بدون ورود باز می‌شود. فقط '+N(snapshot.items.length)+' محصول این گروه و قیمت و موجودی مجازشان همراه تصاویرشان دیده می‌شود. فایل چاپ و اطلاعات کارگاه در لینک نیست. قیمت در لینک‌های تصویریِ زنده خودکار به‌روز می‌شود. اعتبار لینک ۹۰ روز است.</p><div id="storefront-link-box" class="wide"></div>';
   } else {
    const snapshot=shopSnapshot(activeShop);
    u.hash='v='+W.encode({...snapshot,items:snapshot.items.map(({thumb,...item})=>item)});
-   html='<p class="wide notice">این لینک متنی است. برای لینک تصویری ابتدا وارد حساب کارگاه شو.</p><label class="wide">آدرس ویترین<input id="share-link" class="snapshot-link" readonly value="'+E(u.href)+'"></label>';
+   html='<p class="wide notice">این لینک متنی است و قیمتش ثابت می‌ماند. برای قیمت زنده، ابتدا وارد حساب کارگاه شو.</p><label class="wide">آدرس ویترین<input id="share-link" class="snapshot-link" readonly value="'+E(u.href)+'"></label>';
   }
  }
  editor={kind,id,fromModel,photo:p?.photo,photoLoading:false};$('#dialog-title').textContent=title;fields.innerHTML=html;$('#err').textContent='';
@@ -434,7 +439,7 @@ if(k==='spool'){el.textContent='قیمت هر گرم: '+N(n(value('price'))/Math
 
 if(k==='product'){
  if(!sp||!value('grams')||!value('hours')){el.textContent='برای محاسبه، قرقره، وزن و زمان هر قطعه را مشخص کن.';return;}
- let q=W.quote(data,{spool:value('spool'),grams:n(value('grams')),hours:n(value('hours')),extra:n(value('extra')),retail:n(value('retail'))});
+ let q=W.quote(data,{spool:value('spool'),grams:n(value('grams')),hours:n(value('hours')),extra:n(value('extra')),retail:n(value('retail')),channels:W.shops.map((_,i)=>i).filter(i=>form.elements.namedItem('c'+i)?.checked)});
  el.textContent='هزینه: '+M(q.cost)+' · عمده: '+M(q.wholesale)+' · تک: '+M(q.retail);}
 if(k==='print'){if(changed==='product'&&pr){form.elements.spool.value=pr.spool;applyRecipe(pr)}
  if(changed==='qty'&&pr&&value('result')==='good'&&!editor.gcodeApplied)applyRecipe(pr);
@@ -473,19 +478,36 @@ form.addEventListener('click',e=>{
 function trim(s){return String(s??'').trim()}
 form.addEventListener('submit',async e=>{
 e.preventDefault();if(!editor||editor.photoLoading)return;const {kind,id,fromModel,photo}=editor;
+if(kind==='live-price'){
+ const current=editor,submit=form.querySelector('button[type=submit]'),raw=value('liveLink');
+ submit.disabled=true;$('#err').textContent='';
+ try{
+  const url=new URL(raw),samePath=url.pathname.replace(/index\.html$/,'')===location.pathname.replace(/index\.html$/,'');
+  const token=new URLSearchParams(url.hash.slice(1)).get('s');
+  if(url.origin!==location.origin||!samePath||!LayeStorefront.isToken(token))throw Error('این لینک تصویری لایه نیست؛ لینک متنیِ قدیمی قابل تبدیل نیست.');
+  await sync.tick();if(editor!==current||!dlg.open)return;
+  if(sync.state().mode!=='ready')throw Error('اول داده‌های کارگاه را همگام کن و دوباره بزن.');
+  if(!await LayeStorefront.enableLive(token,activeShop,sync.privateFetch))throw Error('لینک فعالِ این حساب و ویترین پیدا نشد یا نام محصولاتش با ویترین فعلی یکی نیست.');
+  if(editor===current&&dlg.open){dlg.close();tell('قیمت زنده روی همان لینک فعال شد.');}
+ }catch(err){if(editor===current&&dlg.open)$('#err').textContent=err.message;}
+ finally{if(editor===current)submit.disabled=false;}
+ return;
+}
 if(kind==='share'){
  const el=$('#share-link'), host=$('#storefront-link-box'), submit=form.querySelector('button[type=submit]');
  if(!el&&host){
   const current=editor;submit.disabled=true;
   try{
+   const live=data.shops[activeShop].price!=='hidden';
+   if(live){await sync.tick();if(editor!==current||!dlg.open)return;if(sync.state().mode!=='ready')throw Error('برای قیمت زنده، اول داده‌های کارگاه را همگام کن.');}
    const snapshot=shopSnapshot(activeShop);
    const palette=window.LayeStorefront.colorFragment(snapshot.items);
-   const token=await window.LayeStorefront.create(snapshot,sync.privateFetch);
+   const token=await window.LayeStorefront.create(snapshot,sync.privateFetch,live?activeShop:undefined);
    if(editor!==current||!dlg.open)return;
    const u=new URL(location.href);u.hash='s='+token+(palette?'&c='+palette:'')+(snapshot.wholesale?'&w=1':'');u.search='';
    host.innerHTML='<label>آدرس ویترین<input id="share-link" class="snapshot-link" readonly value="'+E(u.href)+'"></label>';
    submit.textContent='کپی لینک';$('#share-link').focus();
-  }catch{if(editor===current&&dlg.open)$('#err').textContent='لینک ساخته نشد. اتصال و ورود را بررسی کن و دوباره بزن.';}
+  }catch(err){if(editor===current&&dlg.open)$('#err').textContent=err.message||'لینک ساخته نشد؛ دوباره تلاش کن.';}
   finally{if(editor===current)submit.disabled=false;}
   return;
  }

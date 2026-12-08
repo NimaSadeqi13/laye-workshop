@@ -86,12 +86,13 @@
   const isToken = token => typeof token === 'string' && tokenRx.test(token);
   const jsonInit = data => ({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
 
-  async function create(snapshot, request) {
+  async function create(snapshot, request, shopIndex) {
     if (typeof request !== 'function') throw Error('ابتدا وارد حساب کارگاه شو.');
-    const res = await request('/rest/v1/rpc/laye_create_storefront',jsonInit({snapshot:clean(snapshot)}));
+    const live=Number.isInteger(shopIndex)&&shopIndex>=0&&shopIndex<4;
+    const res = await request('/rest/v1/rpc/'+(live?'laye_create_live_storefront':'laye_create_storefront'),jsonInit({snapshot:clean(snapshot),...(live?{shop_index:shopIndex}:{})}));
     if (res.status===401 || res.status===403) throw Error('برای ساخت لینک، دوباره وارد حساب کارگاه شو.');
     if (res.status===404) throw Error('سرویس لینک تصویری هنوز آماده نیست.');
-    if (!res.ok) throw Error('ساخت لینک تصویری انجام نشد.');
+    if (!res.ok) throw Error(live?'لینک زنده ساخته نشد. همگام‌سازی و نام‌های تکراری محصولات این ویترین را بررسی کن.':'ساخت لینک تصویری انجام نشد.');
     const token = await res.json();
     if (!isToken(token)) throw Error('لینک برگشتی معتبر نیست.');
     return token;
@@ -110,9 +111,15 @@
     });
     if (!res.ok) throw Error('گرفتن ویترین انجام نشد.');
     const snapshot = await res.json();
-    return snapshot === null ? null : clean(snapshot);
+    return snapshot === null ? null : {...clean(snapshot),...(snapshot.livePrice===true?{livePrice:true,wholesale:snapshot.wholesale===true}:{})};
   }
 
+  async function enableLive(token,shopIndex,request){
+    if(!isToken(token)||!Number.isInteger(shopIndex)||shopIndex<0||shopIndex>3||typeof request!=='function')return false;
+    const res=await request('/rest/v1/rpc/laye_enable_live_prices',jsonInit({link_token:token,shop_index:shopIndex}));
+    if(!res.ok)throw Error('اتصال قیمت زنده انجام نشد؛ ورود و اتصال را بررسی کن.');
+    return (await res.json())===true;
+  }
   async function revoke(token,request) {
     if (!isToken(token) || typeof request !== 'function') return false;
     const res=await request('/rest/v1/rpc/laye_revoke_storefront',jsonInit({link_token:token}));
@@ -120,5 +127,5 @@
     return (await res.json())===true;
   }
 
-  root.LayeStorefront=Object.freeze({safeThumb,safeColors,colorFragment,attachColors,clean,isToken,create,read,revoke,expiresInDays});
+  root.LayeStorefront=Object.freeze({safeThumb,safeColors,colorFragment,attachColors,clean,isToken,create,read,enableLive,revoke,expiresInDays});
 })(typeof window==='undefined' ? globalThis : window);

@@ -39,7 +39,13 @@ function adjustSpool(d,id,measured,date,note=''){
   return event;
 }
 const cost=(grams,hours,extra,g,r)=>grams*g+hours*r+extra;
-function quote(d,p){let c=cost(p.grams,p.hours,p.extra,gram(find(d.spools,p.spool)),d.rate);const q=productMarkup(p),step=priceStep(d);return {cost:c,wholesale:ceilSale(c/0.6,wholesaleStep),retail:ceilSale(c*(1+q.retail/100),step)}}
+function quote(d,p,shopIndex){
+ const spool=find(d.spools,p.spool),g=gram(spool),c=cost(p.grams,p.hours,p.extra,g,d.rate);
+ const maxRetail=Number.isInteger(shopIndex)?shopIndex<2:!p.channels?.length||p.channels.some(i=>i<2);
+ const top=maxRetail?d.spools.reduce((best,s)=>s.weight>0?Math.max(best,gram(s)):best,g):g;
+ const q=productMarkup(p),step=priceStep(d);
+ return {cost:c,wholesale:ceilSale(c/0.6,wholesaleStep),retail:ceilSale((c+p.grams*(top-g))*(1+q.retail/100),step)};
+}
 const onhand=(d,p)=>p.opening+sum(d.prints.filter(x=>x.result==='good'&&x.product===p.id),x=>x.qty)+sum(p.stockAdjustments||[],x=>x.delta)-sum(d.orders.filter(x=>x.product===p.id&&x.status==='done'),x=>x.qty);
 const reserved=(d,p)=>sum(d.orders.filter(x=>x.product===p.id&&['confirmed','printing','ready'].includes(x.status)),x=>x.qty);
 const avail=(d,p)=>onhand(d,p)-reserved(d,p);
@@ -103,7 +109,7 @@ function productionColors(d,p){
  return [...labels.values()].slice(0,12);
 }
 function snapshot(d,i){const sh=d.shops[i];if(!sh)fail('ویترین نامعتبر است.');
-return {v:1,title:shops[i],...(sh.price==='wholesale'?{wholesale:true}:{}),items:shopProducts(d,i).map(p=>({name:p.name,description:p.description,...(sh.price==='hidden'?{}:{price:quote(d,p)[sh.price]}),...(sh.stock?{available:avail(d,p)>0}:{})}))};}
+return {v:1,title:shops[i],...(sh.price==='wholesale'?{wholesale:true}:{}),items:shopProducts(d,i).map(p=>({name:p.name,description:p.description,...(sh.price==='hidden'?{}:{price:quote(d,p,i)[sh.price]}),...(sh.stock?{available:avail(d,p)>0}:{})}))};}
 function decode(raw){const p=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(raw.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));if(p.v!==1||!shops.includes(p.title)||!Array.isArray(p.items)||p.items.length>1500||p.items.some(x=>!x||typeof x.name!=='string'||typeof x.description!=='string'||('price'in x&&(!Number.isFinite(x.price)||x.price<0))||('available'in x&&typeof x.available!=='boolean')))fail('لینک ویترین معتبر نیست.');return p;}
 function encode(p){return btoa(Array.from(new TextEncoder().encode(JSON.stringify(p)),x=>String.fromCharCode(x)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function restore(raw){
