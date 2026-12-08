@@ -191,12 +191,13 @@ function orderBoard(active){
  const lane=(status)=>{
   const orders=active.filter(x=>x.status===status);
   return '<section class="ops-lane" aria-label="'+stageLabels[status]+'"><h3><span class="ops-stage" data-stage="'+status+'"></span>'+stageLabels[status]+' <small>'+N(orders.length)+'</small></h3>'+
-  (orders.length?orders.map(o=>'<article class="ops-ticket"><div><strong>'+E(o.customer)+'</strong><p>'+E(productName(o.product))+' · '+N(o.qty)+' عدد</p></div><p class="'+(o.due&&o.due<today()?'bad':'muted')+'">'+E(dueText(o))+'</p><b>'+M(o.qty*o.unit)+'</b><div class="ops-actions">'+b('order:'+o.id,'ویرایش','quiet')+b('order-next:'+o.id,stageNext[o.status]==='done'?'ثبت تحویل':'مرحلهٔ بعد')+'</div></article>').join(''):box('سفارشی در این مرحله نیست.'))+'</section>';
+  (orders.length?orders.map(o=>'<article class="ops-ticket"><div><strong>'+E(o.customer)+'</strong><p>'+E(productName(o.product))+' · '+N(o.qty)+' عدد</p></div><p class="'+(o.due&&o.due<today()?'bad':'muted')+'">'+E(dueText(o))+'</p><b>'+M(o.qty*o.unit)+'</b><div class="ops-actions">'+b('order:'+o.id,'ویرایش','quiet')+b('order-next:'+o.id,stageNext[o.status]==='done'?'ثبت تحویل':o.status==='new'?'تأیید و رزرو':o.status==='confirmed'?'شروع تولید':'آمادهٔ تحویل','primary')+'</div></article>').join(''):box('سفارشی در این مرحله نیست.'))+'</section>';
  };
- return '<div class="tools bar ops-stage-filter" aria-label="مرحلهٔ سفارش">'+[['all','همهٔ مراحل'],...stages.map(s=>[s,stageLabels[s]])].map(([s,l])=>b('order-stage:'+s,l,'','aria-pressed="'+(orderStage===s)+'"')).join('')+'</div><div class="ops-board"'+(orderStage==='all'?'':' data-single="true"')+'>'+stages.filter(s=>orderStage==='all'||orderStage===s).map(lane).join('')+'</div>';
+ const choices=[['all','همهٔ مراحل ('+N(active.length)+')'],...stages.map(s=>[s,stageLabels[s]+' ('+N(active.filter(o=>o.status===s).length)+')'])];
+ return '<label class="ops-stage-picker"><span>مرحلهٔ سفارش</span><select data-order-stage>'+choices.map(([s,l])=>'<option value="'+s+'"'+(orderStage===s?' selected':'')+'>'+E(l)+'</option>').join('')+'</select></label><div class="tools bar ops-stage-filter" aria-label="مرحلهٔ سفارش">'+choices.map(([s,l])=>b('order-stage:'+s,l,'','aria-pressed="'+(orderStage===s)+'"')).join('')+'</div><div class="ops-board"'+(orderStage==='all'?'':' data-single="true"')+'>'+stages.filter(s=>orderStage==='all'||orderStage===s).map(lane).join('')+'</div>';
 }
-function orders(){return heading('سفارش‌های مشتریان','از ثبت اولیه تا تحویل؛ قیمت فروش سفارش ثبت‌شده عوض نمی‌شود.',b('order','ثبت سفارش','primary'))+
-'<div class="tools bar" aria-label="نمای سفارش‌ها">'+[['board','تابلو'],['list','فهرست و سوابق']].map(([v,l])=>b('order-view:'+v,l,'','aria-pressed="'+(orderView===v)+'"')).join('')+'</div>'+
+function orders(){return heading('سفارش‌ها','از ثبت تا تحویل، در یک تابلو.',b('order','سفارش جدید','primary'))+
+'<div class="tools bar ops-view-switch" aria-label="نمای سفارش‌ها">'+[['board','تابلو'],['list','فهرست و سوابق']].map(([v,l])=>b('order-view:'+v,l,'','aria-pressed="'+(orderView===v)+'"')).join('')+'</div>'+
 (orderView==='board'?orderBoard(data.orders.filter(openOrder).sort(byDue)):
  '<div class="tools bar">'+[['all','همه'],['open','باز'],['done','تکمیل‌شده'],['cancel','لغوشده']].map(([v,l])=>b('filter:'+v,l,'','aria-pressed="'+(filter===v)+'"')).join('')+'</div>'+
  zone('فهرست سفارش‌ها',orderTable([...data.orders].reverse().filter(x=>filter==='all'||(filter==='open'?openOrder(x):x.status===filter)))));}
@@ -580,7 +581,7 @@ app.addEventListener('click',e=>{
 });
 app.addEventListener('submit',e=>{if(!e.target.matches('[data-sync-login]'))return;e.preventDefault();const f=e.target;const pass=f.elements.secret.value;f.elements.secret.value='';sync.signIn(f.elements.email.value,pass,!!f.elements.keep?.checked);});
 app.addEventListener('input',e=>{if(e.target.id==='inventory-search'){invQuery=e.target.value;$('#inventory-results').innerHTML=inventoryRows();}else if(e.target.id==='product-search'){productQuery=e.target.value;$('#product-results').innerHTML=productCards();}else if(e.target.id==='model-search'){modelQuery=e.target.value;$('#model-results').innerHTML=modelCards();}});
-app.addEventListener('change',async e=>{if(e.target.id==='models-in'){
+app.addEventListener('change',async e=>{if(e.target.matches('[data-order-stage]')){orderStage=e.target.value;render();$('[data-order-stage]')?.focus();return;}if(e.target.id==='models-in'){
  const f=e.target.files[0];e.target.value='';if(!f)return;
  try{await importModelFile(f);}catch(err){tell('ورود مدل انجام نشد: '+err.message)}return;
 }if(e.target.id!=='backup-in')return;const f=e.target.files[0];e.target.value='';if(!f)return;
