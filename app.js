@@ -31,6 +31,7 @@ const glyphs={
  shops:'<path d="M4 9l2-5h12l2 5m-16 0c0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0M5 12v8h14v-8m-9 8v-6h4v6"/>',
  service:'<path d="m14 6 4-2 2 2-2 4-4 1-7 8-3 1 1-3 8-7z"/>',
  settings:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><circle cx="12" cy="12" r="3"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
  more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
  install:'<path d="M12 3v11m-4-4 4 4 4-4M5 15v5h14v-5"/>',
  close:'<path d="m6 6 12 12M18 6 6 18"/>'
@@ -38,23 +39,24 @@ const glyphs={
 const icon=k=>'<svg class="shell-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+glyphs[k]+'</svg>';
 const wordmark=()=>'<span class="mark app-mark" aria-hidden="true"><img src="icons/laye.svg" alt="" width="44" height="44"></span>';
 const brand=()=>'<div class="brand app-brand">'+wordmark()+'<div><strong>لایه</strong><p>مدیریت کارگاه پرینت سه‌بعدی</p></div></div>';
-const primaryMobile=['home','spools','products','inventory','orders'];
+const primaryMobile=['home','orders','products','inventory'];
+const compactLayout=window.matchMedia?.('(max-width: 850px)')||{matches:false};
 const sections=[
  ['کارگاه',['home','spools','products','inventory','prints','orders']],
  ['مدیریت',['shops','service','settings']]
 ];
 const navItem=(key,label='')=>{
  const n=nav.find(x=>x[0]===key);
- return '<button type="button" class="app-nav-item" data-action="go:'+key+'" aria-current="'+(key===page?'page':'false')+'">'+icon(key)+'<span>'+E(label||n[2])+'</span></button>';
+ return '<button type="button" class="app-nav-item" data-action="go:'+key+'" aria-current="'+(key===page||(key==='inventory'&&page==='spools')?'page':'false')+'">'+icon(key)+'<span>'+E(label||n[2])+'</span></button>';
 };
 function appFrame(content){
- const mobile=primaryMobile.map(k=>navItem(k,k==='home'?'خانه':'')).join('');
+ const mobile=primaryMobile.map(k=>navItem(k,k==='home'?'امروز':'')).join('');
  const menu=sections.map(([title,keys])=>'<p class="nav-caption">'+title+'</p><div class="app-side-section">'+keys.map(k=>navItem(k)).join('')+'</div>').join('');
  return '<div class="shell laye-app"><aside class="rail app-rail">'+brand()+
  '<nav aria-label="ناوبری کارگاه">'+menu+'</nav><button type="button" class="rail-install" data-action="app-install">'+icon('install')+'<span>نصب لایه</span></button></aside>'+
- '<div class="app-workspace"><header class="app-topbar"><div class="app-mobile-brand">'+brand()+'</div><p class="app-crumb"><span>فضای کار</span><span aria-hidden="true"> / </span><strong>'+E(nav.find(n=>n[0]===page)?.[2]||'داشبورد')+'</strong></p><button type="button" id="sync-badge" data-action="go:settings" class="quiet app-sync"></button></header>'+
+ '<div class="app-workspace"><header class="app-topbar"><div class="app-mobile-brand">'+brand()+'</div><p class="app-crumb"><span>فضای کار</span><span aria-hidden="true"> / </span><strong>'+E(nav.find(n=>n[0]===page)?.[2]||'داشبورد')+'</strong></p><div class="app-top-actions"><button type="button" id="sync-badge" data-action="go:settings" class="quiet app-sync"></button><button type="button" class="app-overflow" data-action="app-more" aria-haspopup="dialog" aria-label="بخش‌های دیگر">'+icon('more')+'</button></div></header>'+
  '<main id="main">'+content+'</main></div>'+
- '<nav class="app-dock" aria-label="دسترسی سریع">'+mobile+'<button type="button" class="app-nav-item" data-action="app-more" aria-haspopup="dialog" aria-current="'+(primaryMobile.includes(page)?'false':'page')+'">'+icon('more')+'<span>بیشتر</span></button></nav></div>';
+ '<div class="app-mobile-footer"><nav class="app-dock" aria-label="دسترسی سریع">'+mobile+'</nav><button class="app-quick" type="button" data-action="app-quick" aria-haspopup="dialog" aria-label="ثبت سریع">'+icon('plus')+'</button></div></div>';
 }
 const dt=x=>'<bdi>'+D(x)+'</bdi>', badge=(s,w=false)=>'<span class="badge '+(w?'warn':'')+'">'+E(s)+'</span>';
 const rv=()=>[...data.prints].reverse();
@@ -94,27 +96,29 @@ function publicView(){
 const openOrder=o=>!['done','cancel'].includes(o.status);
 const byDue=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||b.date.localeCompare(a.date);
 const dueText=o=>!o.due?'بدون موعد':o.due<today()&&openOrder(o)?'از موعد گذشته · '+D(o.due):o.due===today()?'تحویل امروز':'تحویل: '+D(o.due);
+const todayLink=(action,title,sub,glyph,tone='')=>'<button type="button" class="today-link" data-action="'+E(action)+'"><span class="today-icon '+E(tone)+'">'+icon(glyph)+'</span><span class="today-copy"><strong>'+E(title)+'</strong><small>'+E(sub)+'</small></span><span class="today-arrow" aria-hidden="true">‹</span></button>';
 function workToday(stock){
  const pending=data.orders.filter(openOrder).sort(byDue), due=pending.filter(o=>o.due&&o.due<=today());
  const ready=pending.filter(o=>o.status==='ready'&&!due.includes(o));
- const orderLinks=(rows,msg)=>rows.length?rows.slice(0,4).map(o=>b('order:'+o.id,o.customer+' · '+productName(o.product)+' · '+dueText(o),'work-link')).join(''): '<p class="muted">'+msg+'</p>';
- return '<section class="zone"><div class="ops-section"><div><p class="eyebrow">اولویت‌ها</p><h2>امروز در کارگاه</h2></div>'+b('go:orders','تابلوی سفارش‌ها')+'</div><div class="grid ops-grid">'+
- card('<h3>موعد امروز و عقب‌افتاده <span>'+N(due.length)+'</span></h3>'+orderLinks(due,'سفارشی با این موعد نداری.'))+
- card('<h3>آمادهٔ تحویل <span>'+N(ready.length)+'</span></h3>'+orderLinks(ready,'سفارش آماده‌ای نیست.'))+
- card('<h3>فیلامنت رو به اتمام <span>'+N(stock.length)+'</span></h3>'+(stock.length?stock.slice(0,4).map(s=>b('spool-adjust:'+s.id,s.name+' · '+N(W.remaining(data,s))+' گرم','work-link')).join(''):'<p class="muted">همهٔ قرقره‌ها بالای آستانه‌اند.</p>'))+
- '</div></section>';
+ const items=(rows,tone)=>rows.slice(0,4).map(o=>todayLink('order:'+o.id,productName(o.product),o.customer+' · '+dueText(o),'orders',tone)).join('');
+ const group=(title,list,count)=>list?'<section class="today-group"><h2>'+title+' <span>'+N(count)+'</span></h2><div class="today-list">'+list+'</div></section>':'';
+ return '<div class="today-groups">'+group('تحویل امروز و عقب‌افتاده',items(due,'attention'),due.length)+group('آمادهٔ تحویل',items(ready,'ok'),ready.length)+
+ group('فیلامنت رو به اتمام',stock.slice(0,4).map(s=>todayLink('spool-adjust:'+s.id,s.name,N(W.remaining(data,s))+' گرم باقی‌مانده','spools','attention')).join(''),stock.length)+
+ (!due.length&&!ready.length&&!stock.length?'<section class="today-calm"><span class="today-icon ok">'+icon('home')+'</span><div><h2>فعلاً کاری فوری نیست</h2><p>سفارش امروز یا هشدار کمبود فیلامنت نداری.</p></div></section>':'')+'</div>';
 }
 function home(){
-const s=W.stats(data);
-const metric=(glyph,a,v,f)=>'<article class="card app-metric"><div class="metric-head">'+icon(glyph)+'<span>'+a+'</span></div><strong>'+v+'</strong><small>'+f+'</small></article>';
-const openOrders=data.orders.filter(o=>!['done','cancel'].includes(o.status)).length;
-const countModels=(data.models||[]).length;
-return '<section class="work-summary"><div class="work-copy"><p class="eyebrow">داشبورد کارگاه</p><h1>کارگاه لایه</h1><p class="muted">'+(s.low.length?N(s.low.length)+' قرقره نزدیک به اتمام است':'موجودی، تولید و سفارش‌ها در یک نگاه')+'</p>'+
- '<div class="work-actions">'+b('print','ثبت پرینت','primary')+b('order','ثبت سفارش','quiet')+'</div></div>'+
- '<div class="work-counts"><div><strong>'+N(countModels)+'</strong><span>مدل در کارگاه</span></div><div><strong>'+N(openOrders)+'</strong><span>سفارش باز</span></div><div><strong>'+N(data.spools.length)+'</strong><span>قرقره</span></div></div></section>'+
- workToday(s.low)+ '<div class="grid metric-grid app-metrics">'+metric('spools','فیلامنت باقی‌مانده',N(s.grams)+' گرم',N(data.spools.length)+' قرقره در انبار')+metric('inventory','ارزش انبار آماده',M(s.inventory),'محصولات دارای هزینهٔ ساخت')+metric('prints','نرخ سلامت تولید',s.rate===null?'—':N(s.rate)+'٪',N(s.good)+' سالم از '+N(s.good+s.bad)+' نوبت')+metric('orders','سود سفارش‌های تحویل‌شده',M(s.profit),'پس از هزینهٔ ساخت و سفارش')+'</div>'+
-zone('خلاصهٔ تولید',row(card('<strong>'+N(s.waste)+' گرم ضایعات</strong><p class="muted">هزینهٔ ثبت‌شده: '+M(s.wasteCost)+'</p>')+b('go:prints','تاریخچهٔ تولید')))+
-zone('آخرین سفارش‌ها',orderTable([...data.orders].reverse().slice(0,5),false));
+ const s=W.stats(data);
+ const metric=(glyph,a,v,f)=>'<article class="card app-metric"><div class="metric-head">'+icon(glyph)+'<span>'+a+'</span></div><strong>'+v+'</strong><small>'+f+'</small></article>';
+ const openCount=data.orders.filter(openOrder).length;
+ return '<div class="today-page"><header class="today-head"><div><p class="eyebrow">'+D(today())+'</p><h1>امروز در کارگاه</h1></div><div class="tools today-quick">'+b('order','سفارش جدید','quiet')+b('print','ثبت پرینت','primary')+'</div></header>'+
+ '<div class="today-header-result">'+b('go:orders',N(openCount)+' سفارش باز')+b('go:spools',N(s.low.length)+' هشدار فیلامنت')+'</div>'+
+ workToday(s.low)+
+ '<details class="today-overview"><summary>آمار و گزارش کارگاه</summary><div class="grid metric-grid app-metrics">'+metric('spools','فیلامنت باقی‌مانده',N(s.grams)+' گرم',N(data.spools.length)+' قرقره در انبار')+metric('inventory','ارزش انبار آماده',M(s.inventory),'محصولات دارای هزینهٔ ساخت')+metric('prints','نرخ سلامت تولید',s.rate===null?'—':N(s.rate)+'٪',N(s.good)+' سالم از '+N(s.good+s.bad)+' نوبت')+metric('orders','سود سفارش‌های تحویل‌شده',M(s.profit),'پس از هزینهٔ ساخت و سفارش')+'</div>'+
+ zone('خلاصهٔ تولید',row(card('<strong>'+N(s.waste)+' گرم ضایعات</strong><p class="muted">هزینهٔ ثبت‌شده: '+M(s.wasteCost)+'</p>')+b('go:prints','تاریخچهٔ تولید')))+
+ zone('آخرین سفارش‌ها',orderTable([...data.orders].reverse().slice(0,5),false))+'</details></div>';
+}
+function stockTabs(active){
+ return '<nav class="stock-tabs" aria-label="بخش انبار">'+[['inventory','قطعات آماده'],['spools','فیلامنت']].map(([key,label])=>b('go:'+key,label,'','aria-current="'+(active===key?'page':'false')+'"')).join('')+'</nav>';
 }
 function spoolPicture(color,mat='',live=false){
  const v=SpoolRender.colorFor(color);
@@ -127,9 +131,9 @@ function spoolAdjustmentLog(s){
  if(!s.adjustments?.length)return '';
  return '<details class="spool-history"><summary>سوابق اصلاح مانده ('+N(s.adjustments.length)+')</summary><ul>'+[...s.adjustments].reverse().map(x=>'<li><span>'+dt(x.date)+'</span><strong>'+N(x.before)+' ← '+N(x.after)+' گرم</strong>'+(x.note?'<small>'+E(x.note)+'</small>':'')+'</li>').join('')+'</ul></details>';
 }
-function spools(){const total=W.stats(data);return heading('انبار فیلامنت','قرقره‌ها، رنگ‌ها و میزان باقی‌مانده در یک نگاه.',b('spool','ثبت خرید قرقره','primary'))+
+function spools(){const total=W.stats(data);return stockTabs('spools')+heading('انبار فیلامنت','قرقره‌ها، رنگ‌ها و میزان باقی‌مانده در یک نگاه.',b('spool','ثبت خرید قرقره','primary'))+
 '<div class="inventory-meta"><span><strong>'+N(data.spools.length)+'</strong> قرقره</span><span><strong>'+N(total.grams)+'</strong> گرم باقی‌مانده</span>'+(total.low.length?'<span class="bad">'+N(total.low.length)+' قرقره رو به اتمام</span>':'')+'</div>'+
-(data.spools.length?'<div class="grid spool-grid">'+data.spools.map(s=>{const n=W.remaining(data,s);return '<article class="card spool-card">'+spoolPicture(s.color,s.material)+'<div class="spool-copy">'+row('<h3><bdi>'+E(s.name)+'</bdi></h3>'+badge(low(s)?'رو به اتمام':'در انبار',low(s)))+'<label>موجودی: '+N(n)+' از '+N(s.weight)+' گرم<progress value="'+n+'" max="'+s.weight+'"></progress></label><p class="muted spool-threshold">آستانهٔ کمبود: '+N(s.min??data.min)+' گرم</p>'+row('<div class="spool-cost"><strong>'+M(s.price)+'</strong><small>'+N(W.gram(s))+' تومان / گرم</small></div>')+'<div class="tools spool-actions">'+b('spool-adjust:'+s.id,'ثبت مانده','primary')+b('spool:'+s.id,'ویرایش قرقره','quiet')+'</div>'+spoolAdjustmentLog(s)+'</div></article>'}).join('')+'</div>':box('هنوز قرقره‌ای اضافه نشده. از ثبت خرید شروع کن.'))}
+(data.spools.length?'<div class="grid spool-grid">'+data.spools.map(s=>{const n=W.remaining(data,s);const sw=SpoolRender.colorFor(s.color);return '<article class="card spool-card">'+spoolPicture(s.color,s.material)+'<div class="spool-copy"><div class="spool-compact-head"><span class="compact-swatch" aria-hidden="true" style="--color:'+E(sw.hex)+'"></span><div><h3><bdi>'+E(s.name)+'</bdi></h3><small>'+E([s.material,s.color].filter(Boolean).join(' · '))+'</small></div>'+badge(low(s)?'رو به اتمام':'در انبار',low(s))+'</div>'+'<label>موجودی: '+N(n)+' از '+N(s.weight)+' گرم<progress value="'+n+'" max="'+s.weight+'"></progress></label><p class="muted spool-threshold">آستانهٔ کمبود: '+N(s.min??data.min)+' گرم</p>'+row('<div class="spool-cost"><strong>'+M(s.price)+'</strong><small>'+N(W.gram(s))+' تومان / گرم</small></div>')+'<div class="tools spool-actions">'+b('spool-adjust:'+s.id,'ثبت مانده','primary')+b('spool:'+s.id,'ویرایش قرقره','quiet')+'</div>'+spoolAdjustmentLog(s)+'</div></article>'}).join('')+'</div>':box('هنوز قرقره‌ای اضافه نشده. از ثبت خرید شروع کن.'))}
 let productView='active',productQuery='';
 function productPhoto(p,source){
  if(p.photo!==undefined)return W.validProductPhoto(p.photo)?p.photo:'';
@@ -171,7 +175,7 @@ function inventoryRows(){
 function inventory(){
  const totals=data.products.reduce((n,p)=>{const a=W.onhand(data,p),r=W.reserved(data,p);return [n[0]+a,n[1]+r,n[2]+Math.max(0,a-r)]},[0,0,0]);
  const changes=data.products.flatMap(p=>(p.stockAdjustments||[]).map(x=>({...x,product:p.name}))).sort((a,b)=>(b.created||b.date).localeCompare(a.created||a.date));
- return heading('انبار قطعات','موجودی چاپ‌های قبلی، شمارش قفسه و وضعیت رزرو.',b('stock-edit','ثبت موجودی','primary')+b('stock-new','قطعهٔ جدید'))+
+ return stockTabs('inventory')+heading('انبار قطعات','موجودی چاپ‌های قبلی، شمارش قفسه و وضعیت رزرو.',b('stock-edit','ثبت موجودی','primary')+b('stock-new','قطعهٔ جدید'))+
  '<div class="card inv-numbers inv-summary">'+stockN('کل قطعات روی قفسه',totals[0],true)+stockN('رزروشده',totals[1])+stockN('آمادهٔ تخصیص',totals[2])+'</div>'+
  zone('موجودی محصولات','<div class="product-list-bar"><label class="visually-hidden" for="inventory-search">جست‌وجوی قطعه</label><input id="inventory-search" type="search" placeholder="جست‌وجوی قطعه…" value="'+E(invQuery)+'"><div class="tools">'+
  [['ready','موجود یا رزروشده'],['all','همهٔ محصولات']].map(([key,label])=>b('inventory-view:'+key,label,invFilter===key?'primary':'','aria-pressed="'+(invFilter===key)+'"')).join('')+'</div></div><div id="inventory-results">'+inventoryRows()+'</div>')+
@@ -183,7 +187,7 @@ function prints(){const s=W.stats(data);const f=rv().filter(x=>filter==='all'||x
 zone('تاریخچهٔ تولید','<div class="tools bar">'+[['all','همه'],['good','سالم'],['bad','خراب']].map(([v,l])=>b('filter:'+v,l,'','aria-pressed="'+(filter===v)+'"')).join('')+'</div>')+
 zone('سوابق',table(['تاریخ','محصول / قرقره','نتیجه','مصرف / هزینه','فایل و یادداشت'],f.map(x=>[dt(x.date),E(productName(x.product))+'<small>'+E(spoolName(x.spool))+'</small>',badge(goodTitle(x),x.result==='bad')+(x.qty?'<small>'+N(x.qty)+' عدد</small>':''),N(x.grams)+' گرم<small>'+M(x.charge)+'</small>',x.file?'<bdi>'+E(x.file)+'</bdi><small class="desc">'+E(x.note)+'</small>':'<span class="desc">'+E(x.note||'—')+'</span>']),'در این فیلتر پرینتی ثبت نشده است.'))}
 function orderTable(a,actions=true){return table(['مشتری / تاریخ','محصول / تعداد','وضعیت','مبلغ / سود',...(actions?['عملیات']:[])],a.map(x=>[E(x.customer)+'<small>'+dt(x.date)+(x.due?' · '+E(dueText(x)):'')+'</small>',E(productName(x.product))+'<small>'+N(x.qty)+' عدد · '+(x.type==='retail'?'تکی':'عمده')+'</small>',badge(statuses[x.status]),M(x.unit*x.qty)+'<small>'+ (x.status==='done'?'سود: '+M(W.profit(x)):'سود پس از تحویل')+'</small>',...(actions?[x.status==='done'?'—':b('order:'+x.id,'ویرایش وضعیت')]:[])]),'سفارشی در این نما ثبت نشده.')}
-let orderView='board',orderStage='all';
+let orderView=null,orderStage='all';
 const stageLabels={new:'ثبت‌شده',confirmed:'رزرو',printing:'در حال تولید',ready:'آمادهٔ تحویل'};
 const stageNext={new:'confirmed',confirmed:'printing',printing:'ready',ready:'done'};
 function orderBoard(active){
@@ -196,11 +200,19 @@ function orderBoard(active){
  const choices=[['all','همهٔ مراحل ('+N(active.length)+')'],...stages.map(s=>[s,stageLabels[s]+' ('+N(active.filter(o=>o.status===s).length)+')'])];
  return '<label class="ops-stage-picker"><span>مرحلهٔ سفارش</span><select data-order-stage>'+choices.map(([s,l])=>'<option value="'+s+'"'+(orderStage===s?' selected':'')+'>'+E(l)+'</option>').join('')+'</select></label><div class="tools bar ops-stage-filter" aria-label="مرحلهٔ سفارش">'+choices.map(([s,l])=>b('order-stage:'+s,l,'','aria-pressed="'+(orderStage===s)+'"')).join('')+'</div><div class="ops-board"'+(orderStage==='all'?'':' data-single="true"')+'>'+stages.filter(s=>orderStage==='all'||orderStage===s).map(lane).join('')+'</div>';
 }
-function orders(){return heading('سفارش‌ها','از ثبت تا تحویل، در یک تابلو.',b('order','سفارش جدید','primary'))+
-'<div class="tools bar ops-view-switch" aria-label="نمای سفارش‌ها">'+[['board','تابلو'],['list','فهرست و سوابق']].map(([v,l])=>b('order-view:'+v,l,'','aria-pressed="'+(orderView===v)+'"')).join('')+'</div>'+
-(orderView==='board'?orderBoard(data.orders.filter(openOrder).sort(byDue)):
+function mobileOrderList(items){
+ if(!items.length)return box('در این فیلتر سفارشی نیست.');
+ return '<div class="clean-orders">'+items.map(o=>'<article class="clean-order"><div><span class="badge">'+E(statuses[o.status])+'</span><h3>'+E(productName(o.product))+'</h3><p>'+E(o.customer)+' · '+N(o.qty)+' عدد</p></div><div class="clean-order-price"><strong>'+M(o.unit*o.qty)+'</strong><small class="'+(o.due&&o.due<today()&&openOrder(o)?'bad':'muted')+'">'+E(dueText(o))+'</small></div>'+
+ (openOrder(o)?'<div class="clean-order-actions">'+b('order:'+o.id,'ویرایش','quiet')+(stageNext[o.status]?b('order-next:'+o.id,{new:'تأیید و رزرو',confirmed:'شروع تولید',printing:'آمادهٔ تحویل',ready:'ثبت تحویل'}[o.status],'primary'):'')+'</div>':o.status==='cancel'?'<div class="clean-order-actions">'+b('order:'+o.id,'ویرایش','quiet')+'</div>':'')+'</article>').join('')+'</div>';
+}
+function orders(){
+ const mode=orderView||(compactLayout.matches?'list':'board');
+ const history=[...data.orders].reverse().filter(x=>filter==='all'||(filter==='open'?openOrder(x):x.status===filter));
+ return heading('سفارش‌ها','سفارش‌های فعال و تاریخچهٔ تحویل.',b('order','سفارش جدید','primary'))+
+'<div class="tools bar ops-view-switch" aria-label="نمای سفارش‌ها">'+[['board','تابلو'],['list','فهرست و سوابق']].map(([v,l])=>b('order-view:'+v,l,'','aria-pressed="'+(mode===v)+'"')).join('')+'</div>'+
+(mode==='board'?orderBoard(data.orders.filter(openOrder).sort(byDue)):
  '<div class="tools bar">'+[['all','همه'],['open','باز'],['done','تکمیل‌شده'],['cancel','لغوشده']].map(([v,l])=>b('filter:'+v,l,'','aria-pressed="'+(filter===v)+'"')).join('')+'</div>'+
- zone('فهرست سفارش‌ها',orderTable([...data.orders].reverse().filter(x=>filter==='all'||(filter==='open'?openOrder(x):x.status===filter)))));}
+ zone('فهرست سفارش‌ها',compactLayout.matches?mobileOrderList(history):orderTable(history)));}
 let shopPhone=false;
 function shops(){
  const p=shopSnapshot(activeShop), sh=data.shops[activeShop],priceMode={retail:'تک',wholesale:'عمده',hidden:'مخفی'};
@@ -232,7 +244,7 @@ function updatePrintFiles(){
  window.LayePrintFiles.mount(host,{ownerId:sync.ownerId,request:sync.privateFetch});
 }
 function updateSyncPanel(){
-  const target=$('#sync-panel'), badge=$('#sync-badge'), s=sync.state();if(badge){badge.textContent=syncLabel(s);badge.dataset.mode=s.mode;}
+  const target=$('#sync-panel'), badge=$('#sync-badge'), s=sync.state();if(badge){const label=syncLabel(s);badge.textContent=compactLayout.matches?(s.signedIn?'همگام‌سازی':'ورود'):label;badge.setAttribute('aria-label',label);badge.title=label;badge.dataset.mode=s.mode;}
   updatePrintFiles();
   if(!target)return;
   const msg=s.busy?'در حال بررسی…':s.message;
@@ -558,12 +570,14 @@ $('#close').onclick=$('#cancel').onclick=()=>dlg.close();
 function renderMenu(which){
  const panel=$('#app-menu');if(!panel)return;
  const body=panel.querySelector('[data-menu-body]');
- panel.querySelector('h2').textContent=which==='install'?'نصب لایه':'بخش‌های کارگاه';
+ panel.querySelector('h2').textContent=which==='install'?'نصب لایه':which==='quick'?'ثبت سریع':'بخش‌های کارگاه';
  if(which==='install'){
   body.innerHTML='<p class="muted">'+E(window.LayeInstall?.standalone()?'لایه همین حالا در حالت برنامه باز است.':'لایه را از صفحهٔ اصلی مثل یک اپ باز کن. اطلاعات خصوصی با همان حساب همگام می‌ماند.')+'</p>'+
    '<div class="install-guide"><p><strong>آیفون و آیپد:</strong> در Safari گزینهٔ اشتراک‌گذاری و سپس <bdi>Add to Home Screen</bdi> را بزن.</p><p><strong>اندروید و دسکتاپ:</strong> در منوی مرورگر «نصب برنامه» یا «افزودن به صفحهٔ اصلی» را بزن.</p></div>';
+ }else if(which==='quick'){
+  body.innerHTML='<div class="app-menu-grid quick-menu-grid">'+[['print','ثبت پرینت','prints'],['order','سفارش جدید','orders'],['spool','خرید قرقره','spools'],['stock-edit','ثبت موجودی','inventory']].map(([action,label,glyph])=>'<button type="button" data-action="quick:'+action+'">'+icon(glyph)+E(label)+'</button>').join('')+'</div>';
  }else{
-  body.innerHTML='<div class="app-menu-grid">'+['prints','shops','service','settings'].map(k=>navItem(k)).join('')+'</div><button type="button" class="app-menu-install" data-action="app-install">'+icon('install')+'نصب لایه روی دستگاه</button>';
+  body.innerHTML='<div class="app-menu-grid">'+['spools','prints','shops','service','settings'].map(k=>navItem(k)).join('')+'</div><button type="button" class="app-menu-install" data-action="app-install">'+icon('install')+'نصب لایه روی دستگاه</button>';
  }
  if(!panel.open)panel.showModal();
 }
@@ -575,12 +589,14 @@ function installLaye(){
 document.querySelector('#app-menu')?.addEventListener('click',e=>{
  const action=e.target.closest('[data-action]')?.dataset.action;if(!action)return;
  if(action==='app-install'){installLaye();return;}
+ if(action.startsWith('quick:')){e.currentTarget.close();open(action.slice(6));return;}
  if(action==='app-menu-close'){e.currentTarget.close();return;}
  if(action.startsWith('go:')){e.currentTarget.close();go(action.slice(3));}
 });
 app.addEventListener('click',e=>{
  const bt=e.target.closest('[data-action]');if(!bt)return;
  const [k,v]=bt.dataset.action.split(':');
+ if(k==='app-quick'){renderMenu('quick');return}
  if(k==='app-more'){renderMenu('more');return}
  if(k==='app-install'){installLaye();return}
  if(k==='sync-now'){sync.tick();return}
@@ -611,6 +627,7 @@ app.addEventListener('change',async e=>{if(e.target.matches('[data-order-stage]'
  catch(err){tell('بازیابی انجام نشد: '+err.message)}
 });
 window.addEventListener('hashchange',render);
+compactLayout.addEventListener?.('change',()=>{if(!isCustomer()&&!dlg.open)render()});
 window.addEventListener('storage',e=>{sync.sessionEvent(e);if(e.key===key&&!isCustomer()){data=load();if(dlg.open)dlg.close();render();sync.changed();tell('داده از تب دیگری به‌روزرسانی شد.');}});
 render();
 if(sync.enabled){
