@@ -92,15 +92,15 @@ body:has(.ly-public){background:#25282b}
 .ly-detail-top{position:sticky;top:0;z-index:2;background:#262628;border-bottom:1px solid #948b8138}
 @media(max-width:530px){.ly-detail-media{max-height:32dvh}.ly-detail-top{padding-block:.35rem}}
 
-.ly-hero{background:radial-gradient(ellipse at 9% 1%,#55000045,transparent 58%),linear-gradient(130deg,#353132,#25282b 68%)}
+.ly-hero{background:radial-gradient(ellipse at 9% 1%,#8c79613b,transparent 58%),linear-gradient(130deg,#353132,#25282b 68%)}
 .ly-wordmark strong,.ly-price{color:#ead8c1}
-.ly-kicker span{background:#d6898e}
+.ly-kicker span{background:#98505a}
 .ly-catalog .ly-browse,.ly-catalog .ly-controls button[aria-pressed=true],.ly-request button.ly-detail-btn{
- background:#550000;color:#fff3e7;border:1px solid #ad666b
+ background:#e6d5bf;color:#2c231b;border:1px solid #a38b73
 }
-.ly-catalog .ly-browse:hover,.ly-request button.ly-detail-btn:hover{background:#6b1019;color:#fff3e7}
+.ly-catalog .ly-browse:hover,.ly-request button.ly-detail-btn:hover{background:#f3e5d3;color:#2c231b}
 .ly-request button.ly-detail-btn{border-radius:10px;padding:.55rem .7rem}
-.ly-catalog :is(button,input,select,a,h2):focus-visible,.ly-dialog :is(button,input,select,textarea):focus-visible{outline:2px solid #efa2a4;outline-offset:3px}
+.ly-catalog :is(button,input,select,a,h2):focus-visible,.ly-dialog :is(button,input,select,textarea):focus-visible{outline:2px solid #efcfaf;outline-offset:3px}
 
 /* Cream accents match the dashboard without turning the whole catalog light. */
 .ly-hero{border-color:#8c7961}
