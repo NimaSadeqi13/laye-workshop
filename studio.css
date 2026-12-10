@@ -134,7 +134,7 @@ body{background:var(--bg)}
 .laye-app .stock-tabs button[aria-current=page],
 .laye-app button[aria-pressed=true]:not([disabled]),
 .laye-app button.primary:not([disabled]),#editor button.primary:not([disabled]),
-.laye-app .today-quick,.laye-app button.app-quick{
+.laye-app button.app-quick{
  background:var(--dijan-accent);color:var(--dijan-on-accent);border-color:var(--dijan-accent-edge)
 }
 .laye-app .app-rail .app-nav-item[aria-current=page] .shell-icon{color:inherit}
@@ -143,3 +143,23 @@ body{background:var(--bg)}
 .laye-app button.app-quick:hover{background:var(--dijan-accent-hover)}
 .laye-app :is(button,input,select,textarea,a,summary):focus-visible,
 #editor :is(button,input,select,textarea):focus-visible,#app-menu button:focus-visible{outline-color:var(--dijan-focus)}
+
+/* Warm cream is a surface color, not just a label color. */
+:root{--dijan-panel-cream:#d8c6ad;--dijan-ink:#2c231b;--dijan-cream-edge:#a38b73}
+.laye-app .app-brand strong{color:#f0ddc4}
+.laye-app .app-rail .nav-caption,.laye-app .heading .eyebrow,.today-head .eyebrow{color:#dec6a9}
+.laye-app .app-rail .app-nav-item:not([aria-current=page]) .shell-icon{color:#d8c6ad}
+.laye-app .app-metrics .app-metric{background:#38322d;border-color:#756454}
+.laye-app .app-metric strong{color:#f3e3ce}
+.laye-app .app-metric small{color:#ded0bd}
+.laye-app .today-calm{background:var(--dijan-panel-cream);border-color:#e4d3bd;color:var(--dijan-ink)}
+.laye-app .today-calm p{color:#46382c}
+.laye-app .today-calm .today-icon{background:#c2ab90;color:var(--dijan-ink)}
+.laye-app .today-header-result button,.laye-app .today-quick button.quiet{
+  background:var(--dijan-panel-cream);color:var(--dijan-ink);border-color:var(--dijan-cream-edge);font-weight:700
+}
+.laye-app .today-header-result button:hover,.laye-app .today-quick button.quiet:hover{background:#edddc7}
+.laye-app .today-list,.laye-app .ops-lane{border-color:#756454}
+.laye-app .product-card .money-tile{background:#3a332d;border-color:#7c6a58}
+.laye-app .product-card .money-tile.retail strong,.laye-app .product-card .money-tile.wholesale strong{color:#f0dbc1}
+.laye-app .app-dock button:not([aria-current=page]){color:#e2d0b8}

@@ -101,3 +101,10 @@ body:has(.ly-public){background:#25282b}
 .ly-catalog .ly-browse:hover,.ly-request button.ly-detail-btn:hover{background:#6b1019;color:#fff3e7}
 .ly-request button.ly-detail-btn{border-radius:10px;padding:.55rem .7rem}
 .ly-catalog :is(button,input,select,a,h2):focus-visible,.ly-dialog :is(button,input,select,textarea):focus-visible{outline:2px solid #efa2a4;outline-offset:3px}
+
+/* Cream accents match the dashboard without turning the whole catalog light. */
+.ly-hero{border-color:#8c7961}
+.ly-mast-caption{background:#d8c6ad;color:#2c231b;border-color:#a38b73}
+.ly-card{border-color:#776553}
+.ly-card .ly-price{background:#d8c6ad;color:#2c231b;border-radius:10px;padding:.2rem .55rem}
+.ly-card .ly-price span{color:#514033}
