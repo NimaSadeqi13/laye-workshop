@@ -1,12 +1,12 @@
 'use strict';
 const prefix='laye-static-';
-const cacheName=prefix+'dijan-1';
+const cacheName=prefix+'dijan-theme-1';
 const shell=[
- './','./style.css?v=mobile-2','./app-shell.css?v=dijan-1','./catalog.css?v=dijan-1','./studio.css?v=1',
+ './','./style.css?v=mobile-2','./app-shell.css?v=dijan-1','./catalog.css?v=dijan-theme-1','./studio.css?v=dijan-theme-1',
  './core.js?v=live-price-1','./render-spool.js?v=glass-2','./model-shelf.js?v=dijan-1',
  './model-view.js?v=inventory-1','./sync-config.js?v=sync-1','./sync.js?v=dijan-1',
  './storefront.js?v=live-price-1','./catalog-view.js?v=dijan-1','./print-files.js?v=dijan-1','./app.js?v=dijan-1',
- './gcode-info.js?v=ops-1','./install.js?v=app-1','./manifest.webmanifest?v=dijan-1','./icons/dijan-32.png','./icons/dijan-192.png',
+ './gcode-info.js?v=ops-1','./install.js?v=app-1','./manifest.webmanifest?v=dijan-theme-1','./icons/dijan-32.png','./icons/dijan-192.png',
  './icons/dijan-512.png','./icons/dijan-180.png'
 ];
 const scope=new URL(self.registration.scope);
