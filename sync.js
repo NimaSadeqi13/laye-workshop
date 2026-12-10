@@ -89,7 +89,7 @@ window.createLayeSync = function createLayeSync(io) {
     catch(e){
       if(e.http===401){clearSession();status('error','نشست منقضی شد؛ دوباره وارد شو.');}
       else if(e.http===409)status('error','نسخهٔ ابری تغییر کرد؛ دوباره بررسی کن.');
-      else if(e.http===404)status('error','پایگاه دادهٔ لایه هنوز آماده نیست.');
+      else if(e.http===404)status('error','پایگاه دادهٔ دیژان ورک‌اسپیس هنوز آماده نیست.');
       else status('error',['TypeError','TimeoutError','AbortError'].includes(e.name)?'اتصال برقرار نشد؛ دادهٔ محلی دست‌نخورده است.':e.message);
     }
     finally {busy=false;refresh();}
@@ -138,7 +138,7 @@ window.createLayeSync = function createLayeSync(io) {
   }
   const signIn = (email,password,keep=false) => run(async()=>{
     try{remember=keep;sessionSave(await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}}));}
-    catch(e){if(e.http===400||e.http===401)throw Error('ایمیل یا رمز درست نیست. همان حسابی را بزن که برای خودِ لایه ساختی.');throw e;}
+    catch(e){if(e.http===400||e.http===401)throw Error('ایمیل یا رمز درست نیست. همان حسابی را بزن که برای خودِ دیژان ورک‌اسپیس ساختی.');throw e;}
     status('waiting','در حال بررسی نسخه‌ها…');setTimeout(tick,0);
   });
   const signOut = async () => {

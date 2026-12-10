@@ -11,7 +11,7 @@ body:has(.ly-public){background:#111716}
 .ly-wordmark strong{display:block;font-size:1.42rem;line-height:1.4}
 .ly-wordmark small,.ly-mast-caption{color:var(--muted-ly);font-size:.77rem}
 .ly-wordmark>span{display:grid;place-items:center;width:47px;height:47px;border-radius:15px;color:#21302a;background:#d4e5cf}
-.ly-wordmark svg{width:31px;height:31px}
+.ly-wordmark>span{overflow:hidden;background:#25282b;flex:none}.ly-wordmark img{display:block;width:100%;height:100%;object-fit:cover}
 .ly-mast-caption{padding:.32rem .75rem;border:1px solid var(--line);border-radius:100px}
 .ly-hero{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:1.05fr 1fr;align-items:center;min-height:320px;border:1px solid #485b52;border-radius:29px;background:radial-gradient(ellipse at 9% 1%,#5b75674d,transparent 58%),linear-gradient(130deg,#283933,#1c2927 68%);box-shadow:0 20px 38px #0e151460,inset 0 1px 0 #f5ffe620}
 .ly-hero-copy{z-index:1;padding:clamp(1.2rem,4cqw,3.8rem)}

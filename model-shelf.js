@@ -13,7 +13,7 @@ function check(m){
  throw Error('یکی از کارت‌های مدل ناقص یا ناسازگار است.');
  return {sourceKey:m.sourceKey,name:m.name.trim(),group:m.group,files:[...m.files],material:m.material,status:m.status,previewKind:m.previewKind||'',...(m.thumb?{thumb:m.thumb}:{}),...(m.grams!=null?{grams:m.grams,seconds:m.seconds,measure:m.measure}:{}),...(m.plates?{plates:m.plates.map(p=>({grams:p.grams,seconds:p.seconds,count:p.count??null}))}:{})};
 }
-function read(raw){const j=JSON.parse(raw);if(!j||j.format!=='laye-models'||j.version!==1||!Array.isArray(j.models)||j.models.length>350)throw Error('این فایل فهرست مدل‌های لایه نیست.');const seen=new Set();return j.models.map(m=>{const clean=check(m);if(seen.has(clean.sourceKey))throw Error('شناسهٔ مدل تکراری است.');seen.add(clean.sourceKey);return clean})}
+function read(raw){const j=JSON.parse(raw);if(!j||j.format!=='laye-models'||j.version!==1||!Array.isArray(j.models)||j.models.length>350)throw Error('این فایل فهرست مدل‌های دیژان ورک‌اسپیس نیست.');const seen=new Set();return j.models.map(m=>{const clean=check(m);if(seen.has(clean.sourceKey))throw Error('شناسهٔ مدل تکراری است.');seen.add(clean.sourceKey);return clean})}
 function merge(d,models){const a=new Map((d.models||[]).map(x=>[x.sourceKey,x]));let created=0,updated=0;for(const m of models){if(a.has(m.sourceKey))updated++;else created++;a.set(m.sourceKey,m)}return {models:[...a.values()],created,updated};}
 const spool=(d,m)=>m.material?d.spools.find(s=>s.material.trim().toUpperCase()===m.material.trim().toUpperCase()):undefined;
 function quote(W,d,m){const p=spool(d,m);if(!p||!(m.grams>0)||!(m.seconds>0))return null;return W.quote(d,{spool:p.id,grams:m.grams,hours:m.seconds/3600,extra:0,...W.defaultMarkup})}

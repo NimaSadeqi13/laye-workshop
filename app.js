@@ -37,8 +37,8 @@ const glyphs={
  close:'<path d="m6 6 12 12M18 6 6 18"/>'
 };
 const icon=k=>'<svg class="shell-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+glyphs[k]+'</svg>';
-const wordmark=()=>'<span class="mark app-mark" aria-hidden="true"><img src="icons/laye.svg" alt="" width="44" height="44"></span>';
-const brand=()=>'<div class="brand app-brand">'+wordmark()+'<div><strong><bdi lang="en">Emza Workshop</bdi></strong><p>مدیریت کارگاه پرینت سه‌بعدی</p></div></div>';
+const wordmark=()=>'<span class="mark app-mark" aria-hidden="true"><img src="icons/dijan-192.png" alt="" width="44" height="44"></span>';
+const brand=()=>'<div class="brand app-brand">'+wordmark()+'<div><strong><bdi lang="en">Dijan Workspace</bdi></strong><p>مدیریت کارگاه پرینت سه‌بعدی</p></div></div>';
 const primaryMobile=['home','orders','products','inventory'];
 const compactLayout=window.matchMedia?.('(max-width: 850px)')||{matches:false};
 const sections=[
@@ -77,7 +77,7 @@ function shopSnapshot(index){
 }
 function publicView(){
  const hash=location.hash;
- const message=(title,body,busy=false)=>{app.innerHTML='<main class="ly-public"><section class="ly-public-message"><p class="eyebrow">ویترین Emza Workshop</p><h1>'+E(title)+'</h1><p role="'+(busy?'status':'alert')+'">'+E(body)+'</p></section></main>';};
+ const message=(title,body,busy=false)=>{app.innerHTML='<main class="ly-public"><section class="ly-public-message"><p class="eyebrow">ویترین Dijan Workspace</p><h1>'+E(title)+'</h1><p role="'+(busy?'status':'alert')+'">'+E(body)+'</p></section></main>';};
  const show=p=>{
   if(location.hash!==hash)return;
   if(!p){message('لینک ویترین در دسترس نیست','از فرستنده یک لینک تازه بگیر.');return;}
@@ -88,7 +88,7 @@ function publicView(){
   try{show(W.decode(hash.slice(3)));}catch{message('لینک ویترین معتبر نیست','آدرس را کامل باز کن یا از فرستنده یک لینک تازه بگیر.');}
   return;
  }
- message('ویترین Emza Workshop','در حال دریافت محصولات…',true);
+ message('ویترین Dijan Workspace','در حال دریافت محصولات…',true);
  const parts=new URLSearchParams(hash.slice(1));
  Promise.resolve().then(()=>window.LayeStorefront.read(parts.get('s'))).then(p=>{const snapshot=window.LayeStorefront.attachColors(p,parts.get('c'));show(snapshot&&!snapshot.livePrice&&parts.get('w')==='1'?{...snapshot,wholesale:true}:snapshot);})
   .catch(()=>{if(location.hash===hash)message('ویترین باز نشد','اتصال اینترنت را بررسی کن و صفحه را دوباره باز کن.');});
@@ -496,7 +496,7 @@ if(kind==='live-price'){
  try{
   const url=new URL(raw),samePath=url.pathname.replace(/index\.html$/,'')===location.pathname.replace(/index\.html$/,'');
   const token=new URLSearchParams(url.hash.slice(1)).get('s');
-  if(url.origin!==location.origin||!samePath||!LayeStorefront.isToken(token))throw Error('این لینک تصویری Emza Workshop نیست؛ لینک متنیِ قدیمی قابل تبدیل نیست.');
+  if(url.origin!==location.origin||!samePath||!LayeStorefront.isToken(token))throw Error('این لینک تصویری Dijan Workspace نیست؛ لینک متنیِ قدیمی قابل تبدیل نیست.');
   await sync.tick();if(editor!==current||!dlg.open)return;
   if(sync.state().mode!=='ready')throw Error('اول داده‌های کارگاه را همگام کن و دوباره بزن.');
   if(!await LayeStorefront.enableLive(token,activeShop,sync.privateFetch))throw Error('لینک فعالِ این حساب و ویترین پیدا نشد یا نام محصولاتش با ویترین فعلی یکی نیست.');

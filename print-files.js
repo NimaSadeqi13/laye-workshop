@@ -35,7 +35,7 @@
   function client({ownerId, request}){
     function owner(expected){
       const id=ownerId();
-      if(typeof id!=='string'||!uuid.test(id))throw Error('برای دسترسی به فایل‌های چاپ، اول وارد حساب لایه شو.');
+      if(typeof id!=='string'||!uuid.test(id))throw Error('برای دسترسی به فایل‌های چاپ، اول وارد حساب دیژان ورک‌اسپیس شو.');
       if(expected&&expected!==id)throw Error('حساب کارگاه عوض شده است؛ دوباره تلاش کن.');
       return id;
     }
@@ -78,7 +78,7 @@
       if(!blob.size||blob.size>limit)throw Error('فایل دریافت‌شده معتبر نیست.');
       const prefix=new Uint8Array(await blob.slice(0,3).arrayBuffer());
       if(prefix[0]===31&&prefix[1]===139&&prefix[2]===8){
-        if(typeof DecompressionStream==='undefined')throw Error('برای باز کردن فایل فشرده، لایه را در مرورگر به‌روز باز کن.');
+        if(typeof DecompressionStream==='undefined')throw Error('برای باز کردن فایل فشرده، دیژان ورک‌اسپیس را در مرورگر به‌روز باز کن.');
         const stream=blob.stream().pipeThrough(new DecompressionStream('gzip'));
         let size=0;
         const bounded=stream.pipeThrough(new TransformStream({transform(chunk,controller){
@@ -105,7 +105,7 @@
     target.replaceChildren();
     target.append(el('h3','فایل‌های چاپ (G-code)'),el('p','برای دانلود روی گوشی، فایل را اینجا اضافه کن. فایل‌ها فقط در حساب خصوصی کارگاه در دسترس‌اند و وارد ویترین نمی‌شوند.',{className:'muted'}));
     if(!options.ownerId()){
-      target.append(el('p','اول از بخش همگام‌سازی وارد حساب لایه شو.',{className:'muted'}));
+      target.append(el('p','اول از بخش همگام‌سازی وارد حساب دیژان ورک‌اسپیس شو.',{className:'muted'}));
       return;
     }
     const controls=el('div','',{className:'tools'}), choose=el('button','افزودن فایل چاپ',{type:'button',className:'primary'}), reload=el('button','تازه‌سازی',{type:'button',className:'quiet'}), picker=el('input','',{type:'file',multiple:true,accept:'.gcode,.gco,.g',hidden:true}), status=el('p','',{className:'muted'}), body=el('div',''), more=el('button','فایل‌های بیشتر',{type:'button',className:'quiet',hidden:true}), saved=el('div',''), objects=new Set();

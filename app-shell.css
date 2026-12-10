@@ -7,7 +7,7 @@
 .app-brand{display:flex;align-items:center;gap:.68rem}
 .app-brand .app-mark{flex:none;inline-size:47px;block-size:47px;border-radius:15px;overflow:hidden;background:none;border:1px solid #d5eaff53;color:inherit;box-shadow:0 6px 16px #0a101831}
 .app-mark img{inline-size:100%;block-size:100%;object-fit:cover}
-.app-brand strong{display:block;color:#f6fbff;font-size:1.16rem;font-weight:800;line-height:1.4;margin-block-end:.13rem}
+.app-brand strong{display:block;color:#f6fbff;font-size:1.04rem;font-weight:800;line-height:1.4;margin-block-end:.13rem}
 .app-brand p{color:#b9c9dd;font-size:.7rem;line-height:1.5}
 .app-rail .app-brand{margin:0 .25rem 1.65rem}
 .app-rail nav,.app-side-section{display:grid;gap:.23rem}
